@@ -6,7 +6,7 @@
 
 ## 현재 상태
 
-v1.41 핫픽스 완료. 포터블 EXE 빌드 가능 상태. 로컬 서버 확인을 외부 VNDB API에서 분리하고 개인정보를 제외한 실행별 진단 로그 및 로그 폴더 버튼을 추가함.
+GitHub의 [VN Post Maker v1.5](https://github.com/forgetmenot-lab/VN-Post-Maker/releases/tag/v1.5) 릴리스에 Windows 포터블 EXE를 제공합니다. 검증 범위는 [STATUS.md](STATUS.md), 사용 순서는 [README.md](README.md)에 있습니다.
 
 ---
 
@@ -14,8 +14,10 @@ v1.41 핫픽스 완료. 포터블 EXE 빌드 가능 상태. 로컬 서버 확인
 
 | 파일 | 상태 | 비고 |
 |------|------|------|
-| `main.js` | ✅ 최신 | v1.41 로컬 health check, 진단 로그, Gemini 모델 allowlist 및 오류 처리 포함 |
-| `vndb_tool.html` | ✅ 최신 | v1.41, 상태 재시도·로그 폴더 버튼 + 모델 선택 + 다중/릴리즈 모드 인라인 |
+| `main.js` | 최신 | 서버 상태, 진단 로그, Gemini 모델 목록과 요청 처리 |
+| `erogamescape.js` | 신규 | 고정 조회문, 열 이름 기반 표 검사, 15분 메모리 캐시 |
+| `egs_lookup.js` | 신규 | 격리된 창에서 공식 화면 조회 및 사용자 보안 확인 처리 |
+| `vndb_tool.html` | 최신 | 출력 모드, 소개 링크, 설정 복원, 통계 가져오기, 다중 및 릴리즈 처리 |
 | `multi_mode.js` | ✅ 최신 | 참고용 별도 파일 (실제 로드 안 됨) |
 | `release_mode.js` | ✅ 신규(v1.3) | 참고용 별도 파일 (실제 로드 안 됨), multi_mode.js와 동일 취급 |
 | `server.js` | ⚠️ 미사용 | 레거시, 건드리지 말 것 |
@@ -27,7 +29,11 @@ v1.41 핫픽스 완료. 포터블 EXE 빌드 가능 상태. 로컬 서버 확인
 ## 핵심 구조 (빠른 파악용)
 
 ```
-단일 입력 (run())
+에로스케이프 단일 입력 (runEgs)
+  └── 작품 선택 → VNDB 조회 → /egs 자동 조회 또는 수동 표 가져오기
+      → 작품 대조 → 소개와 선택한 리뷰 형식 반영 → 복사
+
+VNDB 단일 입력 (run())
   ├── r형식 → extractReleaseId() → runRelease() 전용 파이프라인 ★v1.3 신규
   │             (release_mode.js — VN과 다른 필드/출력 폼)
   └── v형식 → extractId() → 기존 VN 파이프라인 (변경 없음)
@@ -70,8 +76,8 @@ v1.41 핫픽스 완료. 포터블 EXE 빌드 가능 상태. 로컬 서버 확인
 ### 배포 시
 - `img_save_path`는 사용자별 localStorage에 저장해 재실행 시 복원. 소스나 배포 EXE에는 실제 경로가 포함되지 않음
 - `overview_open`은 작품 소개 시작 상태를 사용자별로 저장하며, 값이 없을 때는 펼침이 기본
-- 빌드: `npm run build`
-- 출력: `dist/VNDB-HTML-Generator.exe`
+- Node.js 22.12 이상에서 저장소 루트의 `node verify.cjs` 실행 후 `src`에서 `npm ci` 및 `npm run build -- --publish never` 실행
+- 출력 파일은 `dist/VN-Post-Maker-v1.5.exe`입니다. 기존 `vndb-html-generator` 사용자 프로필이 있으면 앱 시작 시 해당 경로를 사용합니다.
 
 ---
 
@@ -87,9 +93,10 @@ v1.41 핫픽스 완료. 포터블 EXE 빌드 가능 상태. 로컬 서버 확인
 - Content-Type: `application/cbor`, 인증: 세션 쿠키
 - 상세: `IMAGE_UPLOAD.md` 참고
 
-**Gemini 3.x 모델 검증**
-- 모델명을 3.x로 교체했으나 실제 API 동작 미확인
-- 오류 시 모델명 재확인 필요
+**v1.5 실사용 확인**
+- 기본 모델은 `gemini-3.5-flash-lite`입니다. `gemini-3.8-flash`를 직접 선택한 사용자 설정은 유지합니다.
+- 새 빌드에서는 사이트의 실제 보안 확인과 자동 조회, Gemini 실계정 응답 및 kone.gg 붙여넣기를 확인해야 합니다.
+- 리뷰와 MyMemory는 기본 켜짐입니다. Gemini 번역을 우선하고 일반 실패 시 MyMemory를 사용합니다. 안전 차단 시 일본어 원문을 사용합니다. 리뷰 본문과 번역문은 로그에서 제외합니다. POV는 등록 수 상위 5개를 접어서 표시합니다.
 
 
 ## v1.3 릴리즈 검토 (2026-09-10)

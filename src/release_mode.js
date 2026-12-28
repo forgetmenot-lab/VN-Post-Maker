@@ -8,41 +8,12 @@
  * 목적: 검색창에 릴리즈(r) 주소가 단독으로 입력됐을 때의 전용 파이프라인.
  * VN 주소(v) 입력과는 완전히 다른 출력 폼을 사용한다.
  *
- * 데이터 소스 우선순위:
- *   1. /release 단일 호출 (title, alttitle, minage, released, producers, vns.* 전부 중첩 조회)
- *   2. 릴리즈 자체에 없는 값(개발사 미표시, 연령등급 null)만 별도 호출로 보강
- *      - 개발사 없음 → /vn 호출 (developers.name)
- *      - 연령등급 null → 기존 fetchAgeRating(vnId) 재사용 (VN의 ja 릴리즈 집계)
- *   3. 평점/게임태그는 release 쿼리에 vns.rating/vns.votecount/vns.tags.*로 중첩 조회하므로
- *      별도 호출 불필요
- *
- * 관련제품(Relation) 항목은 VNDB Kana API가 노출하지 않는 필드라 제외됨.
- * (공식 문서: "Currently missing from the old API: VN relations, ...")
- *
- * 출력 구조:
- *   빈 문단 (이미지 수동 삽입 공간)
- *   <table>
- *     타이틀 / 원제 / 개발사 / 퍼블리셔 / VNDB(입력된 r주소) / 발매일 / 연령등급 / 평점 / 게임태그
- *   </table>
- *   <hr>
- *   📌 한패출처 :
- *   🔗 링크 :
+ * VN별 원제와 영어 제목은 titles.lang 기준으로 고르고 별도 타이틀 행은 유지한다.
  */
 
-// ---- 릴리즈 ID 추출 ----
-
-/**
- * v/vn/vndb + 숫자 형태의 r ID 추출. 대소문자 무관.
- * "https://vndb.org/r63343", "r63343", "vndbr63343" 모두 처리
- */
 function extractReleaseId(url) {
-  const s = url.trim();
-  const m = s.match(/vndb\.org\/(r\d+)/i) || s.match(/^(?:vndb|vn)r(\d+)$/i) || s.match(/^r(\d+)$/i);
-  if (!m) return null;
-  return "r" + m[1].replace(/^r/i, "");
+  return inputId(url, "r");
 }
-
-// ---- 릴리즈 데이터 조회 (VN 중첩 필드 포함 단일 호출) ----
 
 async function fetchReleaseFull(rId) {
   const r = await fetch(PROXY_RELEASE, {
@@ -52,7 +23,8 @@ async function fetchReleaseFull(rId) {
       filters: ["id", "=", rId],
       fields: "title, alttitle, minage, released, languages.lang, " +
                "producers.name, producers.developer, producers.publisher, " +
-               "vns.id, vns.title, vns.alttitle, vns.rating, vns.votecount, " +
+               "vns.id, vns.title, vns.alttitle, vns.olang, vns.titles.lang, vns.titles.title, " +
+               "vns.titles.main, vns.titles.official, vns.rating, vns.votecount, " +
                "vns.tags.id, vns.tags.name, vns.tags.rating, vns.tags.spoiler, vns.tags.category"
     })
   });
@@ -111,7 +83,7 @@ function formatReleaseAge(minage) {
 function buildReleaseHtml(rId, release, developer, ageRatingStr, tagHtml, descHtml) {
   const vn = release.vns?.[0] || {};
   const releaseTitle = release.title || vn.title || "미상";
-  const releaseAltTitle = release.alttitle || vn.alttitle || releaseTitle;
+  const releaseAltTitle = titleHtml(titleLines({ ...vn, title: vn.title || release.alttitle || releaseTitle }));
   const publisher = formatReleasePublisher(release);
   const rating = vn.rating || null;
   const votecount = vn.votecount || null;
@@ -125,26 +97,17 @@ function buildReleaseHtml(rId, release, developer, ageRatingStr, tagHtml, descHt
 
   return `<p><br></p>
 <table>
-<tr><td ${th}><b>타이틀</b></td><td>${releaseTitle}</td></tr>
+<tr><td ${th}><b>타이틀</b></td><td>${escapeHtml(releaseTitle)}</td></tr>
 <tr><td ${th}><b>원제</b></td><td>${releaseAltTitle}</td></tr>
-<tr><td ${th}><b>개발사</b></td><td>${developer || "미상"}</td></tr>
-<tr><td ${th}><b>퍼블리셔</b></td><td>${publisher}</td></tr>
-<tr><td ${th}><b>VNDB</b></td><td><a href="${releaseUrl}">${releaseUrl}</a></td></tr>
-<tr><td ${th}><b>발매일</b></td><td>${release.released || "정보 없음"}</td></tr>
-<tr><td ${th}><b>연령등급</b></td><td>${ageRatingStr}</td></tr>
-<tr><td ${th}><b>평점</b></td><td>${ratingStr} (${voteStr})</td></tr>
+<tr><td ${th}><b>개발사</b></td><td>${escapeHtml(developer || "미상")}</td></tr>
+<tr><td ${th}><b>퍼블리셔</b></td><td>${publisher.split("\n").map(escapeHtml).join("<br>")}</td></tr>
+<tr><td ${th}><b>VNDB</b></td><td>${linkHtml(releaseUrl, releaseUrl)}</td></tr>
+<tr><td ${th}><b>발매일</b></td><td>${escapeHtml(release.released || "정보 없음")}</td></tr>
+<tr><td ${th}><b>연령등급</b></td><td>${escapeHtml(ageRatingStr)}</td></tr>
+<tr><td ${th}><b>평점</b></td><td>${ratingStr} (${escapeHtml(voteStr)})</td></tr>
 ${tagRow}
 </table>
-<details${overviewOpen ? ' open=""' : ''}>${OVERVIEW_SUMMARY_HTML}<div data-type="detailsContent">
-${descHtml}
-</div></details>
-<hr>
-<b>📌 한패출처 :</b>
-<br>
-<br>
-<b>🔗 링크 :</b>
-<hr>
-<br>`;
+${postTail(descHtml)}`;
 }
 
 // ---- 릴리즈 모드 메인 진입점 ----
@@ -197,26 +160,17 @@ async function runRelease(rId, apiKey, log) {
     }
   }
 
-  // 게임 개요: release에 없는 필드라 VN 모드처럼 별도 호출 → 번역 → 완성된 폼으로 병합
-  log("게임 개요 조회 중...", "run");
+  log("작품 소개 조회 중…", "run");
   let rawDesc = "";
-  try { rawDesc = await fetchVnDescription(vnId); }
-  catch (e) { log(`게임 개요 조회 실패: ${e.message}`, "fail"); }
+  try {
+    if (uploadEnabled) {
+      const data = await loadVn(vnId);
+      rawDesc = data.description;
+      await saveImages(vnId, data);
+    } else rawDesc = await fetchVnDescription(vnId);
+  } catch (e) { log(`작품 소개 조회 실패 · ${e.message}`, "fail"); }
 
-  let descHtml;
-  if (!rawDesc) { descHtml = "<p>(설명 없음)</p>"; }
-  else if (!apiKey) { log("API Key 없음 → 원문 삽입", "fail"); descHtml = descToHtml(rawDesc); }
-  else {
-    const model = document.getElementById("modelSelect").value;
-    log(`게임 개요 번역 중... (${model})`, "run");
-    try { descHtml = descToHtml(await translateWithGemini(rawDesc, apiKey, "desc")); log("번역 완료", "ok"); }
-    catch (e) {
-      log(e.message === "CONTENT_BLOCKED" ? "번역 거부 — Gemini 콘텐츠 필터로 인해 거부되었습니다. 원문 삽입" : `번역 실패: ${e.message} → 원문 삽입`, "fail");
-      descHtml = descToHtml(rawDesc);
-    }
-  }
-
+  const descHtml = await descriptionHtml(rawDesc, apiKey);
   const html = buildReleaseHtml(rId, release, developer, ageRatingStr, buildTagHtml(rawTags, translatedTags), descHtml);
-  log("생성 완료 ✓", "ok");
   return html;
 }

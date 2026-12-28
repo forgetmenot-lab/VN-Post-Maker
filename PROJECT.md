@@ -1,4 +1,4 @@
-# VNDB HTML Generator — 프로젝트 컨텍스트 문서
+# VN Post Maker — 프로젝트 컨텍스트 문서
 
 > 새 대화창에서 이 문서를 붙여넣으면 프로젝트 맥락을 즉시 이어받을 수 있습니다.
 
@@ -8,9 +8,9 @@
 
 **목적:** VNDB URL을 입력하면 VNDB API를 호출해 게임 정보를 파싱하고, kone.gg 커뮤니티에 바로 붙여넣을 수 있는 서식 있는 HTML을 클립보드에 복사해주는 Electron 데스크탑 앱.
 
-**배포 형태:** Windows 포터블 EXE (`npm run build`)
+**배포 형태:** Windows x64 포터블 EXE (Node.js 22.12 이상, `npm run build -- --publish never`)
 
-**현재 버전:** v1.41
+**공개 버전 v1.5** · 제품 버전 1.5.0
 
 **핵심 제약:**
 - 출력 대상이 kone.gg rich text 에디터. `ClipboardItem text/html` 방식으로 복사해야 붙여넣기 시 렌더링됨
@@ -27,6 +27,8 @@
 ```
 main.js             # Electron 메인 프로세스 + 인라인 Express 서버 (포트 17373)
 server.js           # 미사용 레거시 (건드리지 말 것)
+erogamescape.js     # 고정 SELECT 생성, 자동·수동 결과 표 검증 및 메모리 캐시
+egs_lookup.js       # 에로스케이프 조회 전용 메모리 세션과 사용자 보안 확인 창
 vndb_tool.html      # UI + 전체 클라이언트 로직 (multi_mode.js, release_mode.js 인라인 포함)
 multi_mode.js       # 다중 URL 처리 로직 참고용 별도 파일
 release_mode.js     # 릴리즈(r) 단독 입력 처리 로직 참고용 별도 파일 (v1.3 신규)
@@ -49,10 +51,12 @@ v1.41부터 로컬 서버 상태는 `/health`로만 확인하며, 사용자별 `
 vndb_tool.html (UI)
     │  fetch
     ▼
-localhost:17373 (main.js 인라인 Express 서버)
+127.0.0.1:17373 (main.js Express 서버)
     │  node-fetch
     ├── POST /vn          → https://api.vndb.org/kana/vn
     ├── POST /release     → https://api.vndb.org/kana/release
+    ├── GET  /models      → Gemini 텍스트 생성 모델 목록
+    ├── POST /egs         → 공식 SQL 화면 자동 조회 또는 수동으로 가져온 표 검사
     ├── POST /translate   → https://generativelanguage.googleapis.com (Gemini)
     ├── GET  /selectfolder → Electron dialog.showOpenDialog
     ├── POST /saveimg     → VNDB 이미지 URL → 로컬 파일 저장
@@ -65,10 +69,10 @@ localhost:17373 (main.js 인라인 Express 서버)
 
 ## 4. main.js 핵심 사항
 
-- `startServer()` 안에 Express 라우트 전부 포함
+- `startServer()`가 Express에 `/egs`를 포함한 라우트를 등록합니다.
 - `dialog` import 추가됨
-- `/translate` 엔드포인트: allowlist 내 `req.body.model`로 동적 모델 선택, 기본값 `gemini-3.5-flash-lite`
-- 무료 API의 429/일시 장애는 한 번 재시도하며, 선택 모델 사용 불가 시 기본 모델로 fallback
+- `/translate`의 기본 모델과 대체 모델은 `gemini-3.5-flash-lite`입니다.
+- 요청 한도 및 일시 장애에는 한 번 재시도합니다. 45초 시간 초과 또는 모델 미지원 시 같은 모델로 다시 요청하지 않습니다. 대체 모델로 전환한 경우 해당 생성이 끝날 때까지만 사용하며 전환 사유를 표시합니다.
 - 안전 정책 차단은 fallback하지 않고 `CONTENT_BLOCKED`로 반환
 - 창 위치/크기: `userData/window-state.json` 저장/복원
 
@@ -139,30 +143,18 @@ https://vndb.org/v1, vn2, r456
 
 ## 7. run() 실행 흐름
 
-```
-입력값 파싱
-  → parseMultiUrls()로 토큰 분리
-  → 토큰 2개+: resolveMultiTokens() → runMulti()
-  → 토큰 1개, r형식: extractReleaseId() → runRelease() ★v1.3
-  → 토큰 1개, v형식: extractId() → 기존 VN 파이프라인
-
-VN 단일 파이프라인 (7단계, 변경 없음):
-1. fetchVndb() — VN 데이터
-2. 이미지 저장 (업로드 모드 ON + 폴더 지정 시)
-3. fetchPublishers() + fetchAgeRating() 병렬
-4. 별칭 번역 (Gemini alias)
-5. Description 번역 (Gemini desc)
-6. 태그 상위 5개 번역 (Gemini tags) + VNDB 원문 링크 병기
-7. buildHtml() → 클립보드 복사
-
-릴리즈 단일 파이프라인 (runRelease, v1.3 신규):
-1. fetchReleaseFull() — 릴리즈 데이터 (VN 중첩 필드 포함, 단일 호출)
-2. 개발사 보강 — 릴리즈에 없으면 fetchVnDeveloper() 별도 호출
-3. 연령등급 보강 — release.minage null이면 fetchAgeRating() 재사용
-4. 태그 번역 (Gemini tags, vns.tags에서 이미 조회됨) + VNDB 원문 링크 병기
-5. 개요 조회 + 번역 — fetchVnDescription() 별도 호출 → Gemini desc 번역
-6. buildReleaseHtml() → 클립보드 복사
-```
+- 생성이나 복사가 끝날 때까지 설정을 잠그고 모드를 바꾸면 이전 결과를 비웁니다.
+- VNDB는 `runSingle`, `runRelease`, `runMulti`로 분기합니다. 릴리즈의 타이틀 행을 유지하고 원제 행은 VN별 `titles.lang`을 기준으로 생성합니다.
+- 에로스케이프는 주소 하나만 받습니다. `r`에 연결된 작품이 여러 개면 선택한 뒤 `runEgs`에서 `/egs`를 호출합니다.
+- 에로스케이프는 메모리 전용 세션에서 공식 양식과 전송 주소를 확인한 뒤 UTF-8 POST의 `sql` 필드로 고정 조회문을 보냅니다. 임의 SQL이나 조회 URL은 받지 않습니다. 보안 확인이 표시되면 창을 열고 사용자 입력을 기다립니다. 접근이 제한되면 공식 화면에서 복사한 표를 가져오는 옵션을 제공합니다.
+- 조회 대기 시간은 페이지당 22초, 보안 확인은 120초입니다. 한 번에 한 작품만 조회하며 결과 표는 256 KiB로 제한합니다. 캐시는 조회문별 최대 15분, 최대 32개입니다.
+- `gamelist.vndb` 일치가 없을 때만 일본어 제목으로 검색합니다. 후보를 브랜드와 발매일로 비교하고 선택을 기억합니다. 작품 통계와 본문이 있는 공개 리뷰의 점수는 독립적으로 집계합니다.
+- 작품명은 에로스케이프 상세 페이지에 연결합니다. 브랜드 링크는 유지하며 작품 공식 사이트는 수집하지 않습니다.
+- `povgroups_toukei`의 등록 수를 POV별로 합산하고, 내림차순으로 최대 5개를 표시합니다. 동률은 ID순입니다. 작품별로 한 열에 모아 리뷰 조인으로 인한 중복을 막습니다.
+- 공개 리뷰 중 점수와 본문이 있는 글을 선정합니다. 양 끝 점수의 글을 제외해도 4건 이상 남으면 그중 높은 점수 2건과 낮은 점수 2건을 고릅니다. 그 외에는 전체 후보에서 최대 4건을 고릅니다. 동점은 장문, 최신 작성일, ID 순입니다. 본문과 POV 이름은 UTF-8 16진수로 전달 후 복원하고 HTML을 이스케이프합니다. 작품 ID와 작성자 ID로 평가 링크를 만들어 순번과 점수에만 적용합니다.
+- 리뷰는 Gemini를 우선합니다. 키가 없거나 일반 오류가 발생하면 MyMemory 설정에 따라 `/review/mymemory`로 한 건씩 전송합니다. 500바이트 단위로 번역하며 중간에 실패하면 해당 글 전체를 원문으로 표시합니다. 안전 정책 차단 시에도 원문을 사용합니다.
+- `descriptionHtml`은 URL을 분리해 번역한 후 링크를 복원합니다. 소개가 비면 번역 요청과 소개 영역을 생략합니다. `postTail`이 마지막 접이식 영역과 입력 공간을 연결합니다.
+- 결과는 `showResult`와 `writeResult`에서 화면과 클립보드에 반영합니다.
 
 ---
 
@@ -218,16 +210,11 @@ VN 단일 파이프라인 (7단계, 변경 없음):
 
 ---
 
-## 9. Gemini 모델 목록 (v1.4)
+## 9. Gemini 모델 목록
 
-| 드롭다운 표시 | API 모델 스트링 |
-|------|------|
-| gemini-3.5-flash-lite (기본·번역 권장) | `gemini-3.5-flash-lite` |
-| gemini-3.8-flash (고품질) | `gemini-3.8-flash` |
-| gemini-3.1-flash-lite (호환) | `gemini-3.1-flash-lite` |
-| gemini-3.1-pro-preview | `gemini-3.1-pro-preview` |
+기본값은 `gemini-3.5-flash-lite`입니다. 기존 선택이 유효하면 우선합니다. 내장 목록에는 3.8 Flash, 3.6 Flash, 3.1 Flash-Lite, 3.1 Pro Preview도 포함합니다. 계정 목록에 기본 모델 또는 3.8 Flash가 없으면 **목록 미확인** 표시를 붙여 선택할 수 있게 합니다.
 
-`gemini-3.8-flash` 번역 요청은 불필요한 지연과 thinking 토큰을 줄이기 위해 thinking level `low`를 사용한다. 기존 localStorage 값 `gemini-3.5-flash`와 `gemini-3.1-pro`는 각각 새 기본 모델과 올바른 preview ID로 자동 이관한다.
+API 키가 있으면 [모델 목록 API](https://ai.google.dev/api/models)에서 `generateContent`를 지원하는 텍스트 모델만 선별합니다. 음성 및 이미지 전용 모델은 제외합니다. 계정의 결제 조건이나 할당량은 보장하지 않습니다.
 
 ---
 
@@ -237,6 +224,10 @@ VN 단일 파이프라인 (7단계, 변경 없음):
 |----|------|
 | `gemini_api_key` | 저장됨 |
 | `gemini_model` | 저장됨 |
+| `output_mode` | `vndb` 기본, `egs` 선택 가능 |
+| `egs_reviews` | 리뷰 포함 여부. 기본 켜짐 |
+| `egs_mymemory` | 리뷰에 한해 MyMemory 사용 여부. 기본 켜짐 |
+| `egs_match_v숫자` | 해당 VN ID에 대해 확정한 에로스케이프 작품 ID |
 | `upload_mode` | 저장됨 |
 | `image_mode` | 저장됨 |
 | `img_save_path` | 사용자 PC에 저장됨. 배포 EXE에는 실제 경로가 포함되지 않음 |

@@ -3,66 +3,67 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VNDB → HTML Generator v1.41</title>
+<title>VN Post Maker v1.5</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+  :root{color-scheme:dark;}
   :root {
     --bg:#0f0f13;--surface:#1a1a22;--border:#2e2e3e;
-    --accent:#7c6af7;--accent2:#a78bfa;--text:#e2e2f0;
-    --muted:#8888aa;--success:#4ade80;--error:#f87171;--warn:#fbbf24;
+    --accent:#7058e6;--accent2:#a78bfa;--text:#e2e2f0;
+    --muted:#a3a3be;--success:#4ade80;--error:#f87171;--warn:#fbbf24;
   }
   *{box-sizing:border-box;margin:0;padding:0;}
   html,body{height:100%;overflow:hidden;}
-  body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;}
+  body{font-family:"Malgun Gothic","Segoe UI",sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;}
 
   /* 헤더 */
   .app-header{flex-shrink:0;background:#13131a;border-bottom:1px solid var(--border);padding:11px 24px;display:flex;align-items:center;justify-content:space-between;}
-  .app-header h1{font-family:'JetBrains Mono',monospace;font-size:1.1rem;font-weight:600;color:var(--accent2);}
+  .app-header h1{font-family:Consolas,"Malgun Gothic",monospace;font-size:1.1rem;font-weight:600;color:var(--accent2);}
   .app-header h1 span{font-size:.72rem;color:var(--muted);margin-left:8px;font-weight:400;}
   .server-status{display:flex;align-items:center;gap:6px;}
   .status-dot{width:8px;height:8px;border-radius:50%;background:var(--border);}
   .status-dot.ok{background:var(--success);}
   .status-dot.fail{background:var(--error);}
-  .status-text{font-size:.72rem;color:var(--muted);font-family:'JetBrains Mono',monospace;}
-  .log-folder-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 8px;border-radius:6px;font-family:'Noto Sans KR',sans-serif;font-size:.68rem;cursor:pointer;margin-left:5px;}
+  .status-text{font-size:.72rem;color:var(--muted);font-family:Consolas,"Malgun Gothic",monospace;}
+  .log-folder-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 8px;border-radius:6px;font-family:"Malgun Gothic","Segoe UI",sans-serif;font-size:.68rem;cursor:pointer;margin-left:5px;}
   .log-folder-btn:hover{border-color:var(--accent);color:var(--text);}
 
   /* 바디 2컬럼 */
-  .app-body{flex:1;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;}
+  .app-body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:hidden;}
 
   /* 공통 패널 */
-  .panel{padding:18px 20px;display:flex;flex-direction:column;gap:14px;overflow:hidden;}
-  .panel-left{border-right:1px solid var(--border);}
+  .panel{padding:18px 20px;display:flex;flex-direction:column;gap:12px;overflow:hidden;}
+  .panel-left{border-right:1px solid var(--border);overflow-y:auto;}
+  .panel-left>*{flex-shrink:0;}
 
   /* 레이블 */
-  .label{font-size:.68rem;color:var(--muted);font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px;}
+  .label{font-size:.76rem;color:var(--muted);font-family:Consolas,"Malgun Gothic",monospace;text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px;}
 
   /* 입력 */
-  input[type=text],input[type=password]{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.85rem;padding:9px 12px;border-radius:8px;outline:none;transition:border-color .2s;}
+  input[type=text],input[type=password]{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:Consolas,"Malgun Gothic",monospace;font-size:.85rem;padding:9px 12px;border-radius:8px;outline:none;transition:border-color .2s;}
   input:focus{border-color:var(--accent);}
 
   /* 모델 드롭다운 */
-  select{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.82rem;padding:0 12px;border-radius:8px;outline:none;cursor:pointer;height:38px;}
+  select{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:Consolas,"Malgun Gothic",monospace;font-size:.82rem;padding:0 12px;border-radius:8px;outline:none;cursor:pointer;height:38px;}
   select:focus{border-color:var(--accent);}
 
   /* API Key + 모델 한 줄 */
   .key-model-row{display:flex;gap:10px;align-items:flex-start;}
-  .key-model-row .key-col{flex:1;}
-  .key-model-row .model-col{flex-shrink:0;}
+  .key-model-row .key-col{flex:1;min-width:0;}
+  .key-model-row .model-col{flex:1;min-width:0;}
 
   /* 눈 아이콘 버튼 */
   .eye-btn{background:none;border:none;cursor:pointer;padding:0 4px;color:var(--muted);display:flex;align-items:center;transition:color .2s;flex-shrink:0;}
   .eye-btn:hover{color:var(--text);}
   .key-input-wrap{display:flex;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:8px;transition:border-color .2s;height:38px;}
   .key-input-wrap:focus-within{border-color:var(--accent);}
-  .key-input-wrap input{border:none;background:transparent;outline:none;flex:1;padding:0 12px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.85rem;height:100%;}
+  .key-input-wrap input{border:none;background:transparent;outline:none;flex:1;padding:0 12px;color:var(--text);font-family:Consolas,"Malgun Gothic",monospace;font-size:.85rem;height:100%;}
 
   /* 저장 배지 */
-  .save-badge{font-size:.68rem;color:var(--success);font-family:'JetBrains Mono',monospace;opacity:0;transition:opacity .3s;white-space:nowrap;}
+  .save-badge{font-size:.68rem;color:var(--success);font-family:Consolas,"Malgun Gothic",monospace;opacity:0;transition:opacity .3s;white-space:nowrap;}
   .save-badge.show{opacity:1;}
 
   /* 토글 스위치 */
-  .toggle-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;}
+  .toggle-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:11px 14px;}
   .toggle-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
   .toggle-label{font-size:.88rem;color:var(--text);}
   .toggle-switch{width:36px;height:20px;border-radius:10px;background:var(--border);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;}
@@ -80,39 +81,99 @@
   .url-row input{flex:1;}
 
   /* 버튼 */
-  button.primary{background:var(--accent);color:#fff;border:none;padding:10px 20px;border-radius:8px;font-family:'Noto Sans KR',sans-serif;font-size:.88rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s;}
-  button.primary:hover{background:var(--accent2);}
+  button.primary{background:var(--accent);color:#fff;border:none;padding:10px 20px;border-radius:8px;font-family:"Malgun Gothic","Segoe UI",sans-serif;font-size:.88rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s;}
+  button.primary:enabled:hover{background:#826af2;}
   button.primary:disabled{background:var(--border);color:var(--muted);cursor:not-allowed;}
-  button.secondary{background:transparent;border:1px solid var(--border);color:var(--text);padding:10px 20px;border-radius:8px;font-family:'Noto Sans KR',sans-serif;font-size:.85rem;cursor:pointer;transition:border-color .2s;}
-  button.secondary:hover{border-color:var(--accent);}
+  button.secondary{background:transparent;border:1px solid var(--border);color:var(--text);padding:10px 20px;border-radius:8px;font-family:"Malgun Gothic","Segoe UI",sans-serif;font-size:.85rem;cursor:pointer;transition:border-color .2s;}
+  button.secondary:enabled:hover{border-color:var(--accent);}
 
   /* 로그 박스 */
-  .log-box{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-family:'JetBrains Mono',monospace;font-size:.74rem;line-height:1.95;overflow-y:auto;min-height:0;}
+  .log-box{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-family:Consolas,"Malgun Gothic",monospace;font-size:.74rem;line-height:1.95;overflow-y:auto;min-height:86px;}
   .log-step.ok::before{content:"✓ ";color:var(--success);}
   .log-step.fail::before{content:"✗ ";color:var(--error);}
   .log-step.run::before{content:"⟳ ";color:var(--warn);}
 
   /* 코드박스 */
-  .code-box{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px;font-family:'JetBrains Mono',monospace;font-size:.76rem;line-height:1.75;white-space:pre-wrap;word-break:break-all;color:#c8c8e8;overflow-y:auto;min-height:0;}
+  .code-box{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px;font-family:Consolas,"Malgun Gothic",monospace;font-size:.76rem;line-height:1.75;white-space:pre-wrap;word-break:break-all;color:#c8c8e8;overflow-y:auto;min-height:0;}
 
   /* 복사 메시지 */
   .copy-msg-box{background:rgba(74,222,128,.07);border:1px solid rgba(74,222,128,.22);border-radius:8px;padding:9px 14px;display:flex;align-items:center;gap:8px;opacity:0;transition:opacity .3s;pointer-events:none;}
   .copy-msg-box.show{opacity:1;}
-  .copy-msg-box span{font-size:.78rem;color:var(--success);font-family:'JetBrains Mono',monospace;}
+  .copy-msg-box span{font-size:.78rem;color:var(--success);font-family:Consolas,"Malgun Gothic",monospace;}
 
   /* 버튼 행 */
   .btn-row{display:flex;gap:8px;}
   .btn-row button{flex:1;}
 
   .hint{font-size:.7rem;color:var(--muted);margin-top:4px;}
-  .hint a{color:var(--accent2);text-decoration:none;}
+  [hidden]{display:none!important;}
+  button,input,select{min-width:0;}
+  button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;}
+  button:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;}
+  button:disabled,select:disabled,input:disabled{opacity:.65;cursor:default;}
+  .toggle-label{font-weight:600;}
+  .toggle-header .hint{margin:0;}
+  .seg-btn{font-size:.82rem;font-weight:600;}
+  .seg-btn:enabled:not(.active):hover{background:#272637;color:var(--text);}
+  .review-line{display:flex;align-items:center;gap:8px;font-size:.8rem;flex-wrap:wrap;margin-top:10px;}
+  .review-line input{accent-color:var(--accent);width:16px;height:16px;}
+  .review-line label{display:flex;align-items:center;gap:7px;cursor:pointer;}
+  #reviewLine{align-items:flex-start;flex-direction:column;}
+  #reviewNote{line-height:1.5;}
+  #cancelEgs{padding:8px 11px;font-size:.78rem;}
+  .key-input-wrap input[type]{background:transparent;border:0;}
+  .key-input-wrap .eye-btn{padding:0 10px;}
+  .hint button,.hint a,dialog a{color:#b7a5ff;text-decoration:none;}
+  .hint button:hover,.hint a:hover,dialog a:hover{text-decoration:underline;}
+  .label{display:block;}
+  .paired{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .paired>.label,.paired>.hint{margin:0;}
+  .key-model-row .paired{margin-bottom:5px;}
+  #folderPathDisplay{flex:1;min-width:0;padding:8px 10px;font-size:.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--bg);border-radius:6px;}
+  #folderSection button{padding:7px 10px;font-size:.76rem;}
+  .code-panel{position:relative;flex:1;display:flex;min-height:0;}
+  .code-box{min-width:0;}
+  .empty{position:absolute;inset:0;color:var(--muted);display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:.8rem;text-align:center;gap:9px;line-height:1.7;padding:18px;}
+  .empty b{color:var(--text);font-weight:600;font-size:.94rem;}
+  .empty svg{color:var(--accent2);margin-bottom:4px;}
+  .log-box:empty:before{content:"작품 주소를 입력하고 생성을 누르세요.";color:var(--muted);}
+  .copy-msg-box:not(.show){display:none;}
+  .mode-label{color:#b7a5ff;font-size:.8rem;font-weight:600;}
+  .log-step{overflow-wrap:anywhere;}
+  dialog{color:var(--text);background:var(--surface);border:1px solid #46465b;border-radius:14px;width:min(560px,92vw);padding:24px;margin:auto;box-shadow:0 18px 70px #0008;line-height:1.6;}
+  dialog::backdrop{background:#05050bc9;}
+  dialog h2{font-size:1.1rem;margin-bottom:4px;}
+  dialog p,dialog li,dialog summary{font-size:.85rem;margin:6px 0;}
+  dialog p,dialog summary{color:var(--muted);}
+  dialog summary{cursor:pointer;}
+  dialog ol{padding-left:19px;margin:16px 0;}
+  dialog textarea{width:100%;resize:vertical;background:var(--bg);border:1px solid #46465b;color:var(--text);border-radius:8px;padding:10px;font:13px/1.5 Consolas,monospace;}
+  .dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px;}
+  .dialog-actions button{padding:8px 16px;}
+  #queryCopy{font-size:.83rem;padding:6px 12px;margin-right:10px;}
+  #importError{color:var(--error);overflow-wrap:anywhere;}
+  #choices{display:grid;gap:8px;margin-top:14px;}
+  #choices button{text-align:left;white-space:pre-line;overflow-wrap:anywhere;}
+  @media(max-height:760px){
+    .panel{padding:12px 16px;gap:9px;}
+    .toggle-wrap{padding:9px 12px;}
+    .toggle-header{margin-bottom:7px;}
+    .app-header{padding:8px 16px;}
+  }
+  @media(max-width:890px){
+    .app-body{display:block;overflow:auto;}
+    .panel-left{border:0;}
+    .log-box{max-height:140px;flex-basis:110px;}
+    .code-panel{min-height:290px;max-height:62vh;}
+    .panel{overflow:visible;}
+  }
 </style>
 </head>
 <body>
 
 <!-- 헤더 -->
 <div class="app-header">
-  <h1>VNDB → HTML Generator <span>v1.41</span></h1>
+  <h1>VN Post Maker <span>v1.5</span></h1>
   <div class="server-status">
     <div class="status-dot" id="proxyDot"></div>
     <span class="status-text" id="proxyText">확인 중...</span>
@@ -129,104 +190,124 @@
     <!-- API Key + 모델 -->
     <div class="key-model-row">
       <div class="key-col">
-        <div class="label">Gemini API Key</div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div class="key-input-wrap" style="flex:1;">
-            <input type="password" id="apiKeyInput" placeholder="AIza..." oninput="saveKey()" />
-            <button class="eye-btn" onclick="toggleKeyVisibility()" title="API Key 표시/숨기기">
+        <div class="paired">
+          <label class="label" for="apiKeyInput">Gemini API Key</label>
+          <span class="save-badge" id="saveBadge">저장됨 ✓</span>
+        </div>
+        <div class="key-input-wrap">
+          <input type="password" id="apiKeyInput" placeholder="선택 · 비우면 원문 사용" autocomplete="off" oninput="saveKey()" onchange="refreshModels()">
+          <button class="eye-btn" onclick="toggleKeyVisibility()" title="API Key 표시/숨기기">
               <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
-            </button>
-          </div>
-          <span class="save-badge" id="saveBadge">저장됨 ✓</span>
+          </button>
         </div>
-        <div class="hint"><a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a>에서 무료 발급</div>
+        <div class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio에서 키 발급 ↗</a></div>
       </div>
       <div class="model-col">
-        <div class="label">모델</div>
-        <select id="modelSelect" onchange="saveModel()" style="width:auto;">
-          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (기본·번역 권장)</option>
-          <option value="gemini-3.8-flash">gemini-3.8-flash (고품질)</option>
-          <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (호환)</option>
+        <div class="paired">
+          <label class="label" for="modelSelect">번역 모델</label>
+          <div class="hint"><button id="refreshBtn" onclick="refreshModels()">목록 갱신</button></div>
+        </div>
+        <select id="modelSelect" onchange="saveModel()">
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (기본)</option>
+          <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+          <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+          <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
           <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview</option>
         </select>
+        <div class="hint" id="modelStatus" role="status">내장 모델 목록</div>
       </div>
     </div>
-
-    <!-- VNDB 이미지 업로드 모드 -->
+    <div class="toggle-wrap">
+      <div class="toggle-header">
+        <span class="toggle-label">출력 모드</span><span id="modeHint" class="hint">단일 · 다중 입력</span>
+      </div>
+      <div class="segment" role="group" aria-label="출력 모드">
+        <button class="seg-btn active" id="modeVn" onclick="setOutputMode('vndb')">VNDB</button>
+        <button class="seg-btn" id="modeEgs" onclick="setOutputMode('egs')">에로스케이프</button>
+      </div>
+      <div id="reviewLine" class="review-line" hidden>
+        <label><input type="checkbox" id="reviewToggle" checked onchange="saveReviews()">유저 리뷰 포함</label>
+        <label><input type="checkbox" id="myMemoryToggle" checked onchange="saveReviews()">Gemini 키가 없거나 번역 실패 시 MyMemory 사용</label>
+        <div id="reviewNote" class="hint">리뷰 본문만 MyMemory에 전송합니다. 한도 초과 시 원문을 표시합니다.</div>
+      </div>
+    </div>
     <div class="toggle-wrap">
       <div class="toggle-header">
         <span class="toggle-label">VNDB 이미지 업로드 모드</span>
-        <div class="toggle-switch" id="uploadToggle" onclick="toggleUpload()"></div>
+        <button class="toggle-switch" role="switch" aria-label="이미지 저장" id="uploadToggle" onclick="toggleUpload()"></button>
       </div>
-      <div class="segment">
-        <div class="seg-btn active" id="segSafe" onclick="setImageMode('safe')">일반 이미지만</div>
-        <div class="seg-btn" id="segAdult" onclick="setImageMode('adult')">성인 이미지 포함</div>
+      <div class="segment" role="group" aria-label="이미지 범위">
+        <button class="seg-btn active" id="segSafe" onclick="setImageMode('safe')">일반 이미지만</button>
+        <button class="seg-btn" id="segAdult" onclick="setImageMode('adult')">성인 이미지 포함</button>
       </div>
-      <!-- 폴더 선택 (업로드 모드 ON일 때만 표시) -->
-      <div id="folderSection" style="display:none;margin-top:10px;">
-        <div class="label" style="margin-bottom:5px;">이미지 저장 폴더</div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <div style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-family:'JetBrains Mono',monospace;font-size:.74rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="folderPathDisplay">폴더를 선택해주세요</div>
-          <button class="secondary" style="white-space:nowrap;padding:8px 14px;" onclick="selectFolder()">폴더 선택</button>
-        </div>
-        <div id="openFolderBtn" style="display:none;margin-top:8px;">
-          <button class="secondary" style="width:100%;" onclick="openSavedFolder()">📁 저장된 이미지 폴더 열기</button>
+      <div id="folderSection" hidden style="margin-top:10px;">
+        <div class="paired">
+          <span id="folderPathDisplay">이미지 저장 폴더를 선택하세요</span>
+          <button class="secondary" onclick="selectFolder()">폴더 선택</button>
+          <button class="secondary" id="openFolderBtn" hidden onclick="openSavedFolder()">폴더 열기</button>
         </div>
       </div>
     </div>
-
-    <!-- 작품 소개 시작 상태 -->
     <div class="toggle-wrap">
       <div class="toggle-header">
-        <span class="toggle-label">작품 소개 시작 상태</span>
-        <span class="hint" style="margin-top:0;">붙여넣기 기본 상태</span>
+        <span class="toggle-label">작품 소개 시작 상태</span><span class="hint">붙여넣을 때 적용</span>
       </div>
-      <div class="segment">
-        <div class="seg-btn active" id="segOverviewOpen" onclick="setOverviewState(true)">펼침 (기본)</div>
-        <div class="seg-btn" id="segOverviewClosed" onclick="setOverviewState(false)">닫힘</div>
+      <div class="segment" role="group" aria-label="작품 소개 시작 상태">
+        <button class="seg-btn active" id="segOverviewOpen" onclick="setOverviewState(true)">펼침 (기본)</button>
+        <button class="seg-btn" id="segOverviewClosed" onclick="setOverviewState(false)">닫힘</button>
       </div>
     </div>
-
-    <!-- VNDB URL -->
     <div>
-      <div class="label">VNDB URL</div>
+      <label class="label" for="urlInput">VNDB 주소 또는 ID</label>
       <div class="url-row">
-        <input type="text" id="urlInput" placeholder="URL 1개: https://vndb.org/v22783 또는 r63343 | 다중: v1, v2, r456" style="font-size:.9rem;" />
+        <input type="text" id="urlInput" maxlength="4096" spellcheck="false" placeholder="https://vndb.org/v… 또는 r…">
         <button class="primary" id="runBtn" onclick="run()">생성</button>
+        <button class="secondary" id="cancelEgs" onclick="egsRequest?.abort()" hidden>조회 취소</button>
+      </div>
+      <div id="inputHint" class="hint"></div>
+    </div>
+    <div class="label" style="margin:0">진행 로그</div>
+    <div class="log-box" id="logBox" role="log"></div>
+  </div>
+  <div class="panel">
+    <div class="paired"><div class="label">생성된 코드</div><span id="resultMode" class="mode-label">VNDB</span></div>
+    <div class="code-panel">
+      <div class="code-box" id="codeBox" tabindex="0" aria-label="생성된 HTML"></div>
+      <div class="empty" id="emptyState">
+        <svg width="42" height="42" viewBox="0 0 32 32" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 10-6 6 6 6m14-12 6 6-6 6M19 5l-6 22"/></svg>
+        <b id="emptyTitle">생성한 HTML이 여기에 표시됩니다</b>
+        <span>완성된 코드는 자동으로 복사됩니다.<br>kone.gg 글쓰기 화면에 붙여넣으세요.</span>
       </div>
     </div>
-
-    <!-- 진행 로그 -->
-    <div class="label" style="margin-bottom:0;">진행 로그</div>
-    <div class="log-box" id="logBox"></div>
-
-  </div>
-
-  <!-- 오른쪽 패널 -->
-  <div class="panel">
-
-    <div class="label" style="margin-bottom:0;">생성된 코드</div>
-
-    <!-- 코드박스 -->
-    <div class="code-box" id="codeBox"></div>
-
-    <!-- 복사 완료 메시지 -->
-    <div class="copy-msg-box" id="copyMsgBox">
-      <span style="font-size:.9rem;">✓</span>
-      <span>클립보드에 복사되었습니다</span>
-    </div>
-
-    <!-- 버튼 -->
+    <div class="copy-msg-box" id="copyMsgBox" role="status"><span>✓ 클립보드에 복사했습니다</span></div>
     <div class="btn-row">
-      <button class="primary" onclick="copyCode()">클립보드 복사</button>
-      <button class="secondary" onclick="downloadTxt()">TXT 다운로드</button>
+      <button class="primary" id="copyBtn" onclick="copyCode()" disabled>클립보드 복사</button>
+      <button class="secondary" id="txtBtn" onclick="downloadTxt()" disabled>TXT 다운로드</button>
     </div>
-
   </div>
 </div>
+<dialog id="importDialog" aria-labelledby="importTitle">
+  <h2 id="importTitle">에로스케이프 통계 가져오기</h2>
+  <p id="importReason"></p>
+  <ol>
+    <li><button id="queryCopy" class="primary" onclick="copyQuery()">조회문 복사</button><a href="https://erogamescape.org/~ap2/ero/toukei_kaiseki/sql_for_erogamer_form.php" target="_blank" rel="noopener">공식 SQL 화면 열기 ↗</a></li>
+    <li>공식 화면의 입력란에 붙여넣고 <b>実行</b>을 누르세요.</li>
+    <li><b>SQLの実行結果</b> 표를 열 이름부터 복사해 아래에 붙여넣으세요. 페이지 전체를 복사해도 됩니다.</li>
+  </ol>
+  <details><summary>조회문 확인</summary><textarea id="queryBox" rows="4" readonly aria-label="읽기 전용 조회문"></textarea></details>
+  <textarea id="tableBox" rows="4" maxlength="262144" aria-label="SQL 실행 결과" placeholder="결과 표 붙여넣기 (Ctrl + V)" spellcheck="false"></textarea>
+  <p role="alert" id="importError"></p>
+  <div class="dialog-actions"><button class="secondary" onclick="byId('importDialog').close()">취소</button><button id="importBtn" class="primary">가져와서 생성</button></div>
+</dialog>
+<dialog id="choiceDialog" aria-labelledby="choiceTitle">
+  <h2 id="choiceTitle"></h2>
+  <p id="choiceHint"></p>
+  <div id="choices"></div>
+  <div class="dialog-actions"><button class="secondary" onclick="byId('choiceDialog').close()">취소</button></div>
+</dialog>
 
 <script>
 const LOCAL_SERVER    = "http://127.0.0.1:17373";
@@ -242,44 +323,115 @@ let overviewOpen  = true;
 
 const OVERVIEW_SUMMARY_HTML = '<summary><b>작품 소개(VNDB) — 펼치기/닫기</b></summary>';
 
+const byId = id => document.getElementById(id);
+let outputMode = "vndb";
+let busy = false;
+let modelRequest = 0;
+let modelList;
+let currentModel;
+let egsRequest;
+let generatedId = "";
+
+function selectSegment(id, selected) {
+  byId(id).classList.toggle("active", selected);
+  byId(id).setAttribute("aria-pressed", String(selected));
+}
+
+function showResult(html = "") {
+  generatedHtml = html;
+  byId("codeBox").textContent = html;
+  byId("emptyState").hidden = !!html;
+  byId("copyMsgBox").classList.remove("show");
+  byId("copyBtn").disabled = byId("txtBtn").disabled = busy || !html;
+}
+
+function setOutputMode(mode) {
+  if (busy) return;
+  outputMode = mode === "egs" ? "egs" : "vndb";
+  const egs = outputMode === "egs";
+  localStorage.setItem("output_mode", outputMode);
+  selectSegment("modeVn", !egs);
+  selectSegment("modeEgs", egs);
+  byId("modeHint").textContent = egs ? "단일 작품 · 자동 조회" : "단일 · 다중 입력";
+  byId("reviewLine").hidden = !egs;
+  updateReviewControls();
+  byId("inputHint").textContent = egs ? "v 또는 r 주소 하나를 입력하세요. 보안 확인이 필요하면 별도 창이 열립니다." : "여러 작품은 쉼표로 구분하세요. v와 r을 섞어 쓸 수 있습니다.";
+  byId("resultMode").textContent = egs ? "에로스케이프" : "VNDB";
+  clearLog();
+}
+
+function saveReviews() {
+  if (busy) return;
+  localStorage.setItem("egs_reviews", byId("reviewToggle").checked ? "1" : "0");
+  localStorage.setItem("egs_mymemory", byId("myMemoryToggle").checked ? "1" : "0");
+  updateReviewControls();
+  clearLog();
+}
+
+function updateReviewControls() {
+  const enabled = outputMode === "egs" && byId("reviewToggle").checked;
+  byId("myMemoryToggle").disabled = !enabled;
+  byId("reviewNote").hidden = !enabled || !byId("myMemoryToggle").checked;
+}
+
+function updateModelSelect(models) {
+  const select = byId("modelSelect");
+  const defaultId = "gemini-3.5-flash-lite";
+  const choices = [...new Set([defaultId, "gemini-3.8-flash", ...models])];
+  let saved = localStorage.getItem("gemini_model");
+  if (saved === "gemini-3.5-flash") saved = defaultId;
+  if (saved === "gemini-3.1-pro") saved = "gemini-3.1-pro-preview";
+  select.replaceChildren(...choices.map(id => {
+    const note = !models.includes(id) ? " (목록 미확인)" : id === defaultId ? " (기본)" : "";
+    return new Option(id + note, id);
+  }));
+  select.value = choices.includes(saved) ? saved : defaultId;
+}
+
+async function refreshModels() {
+  const request = ++modelRequest;
+  const apiKey = byId("apiKeyInput").value.trim();
+  const status = byId("modelStatus");
+  status.textContent = "목록 확인 중…";
+  let data;
+  try {
+    const response = await fetch(LOCAL_SERVER + "/models", {
+      headers: apiKey ? { "x-goog-api-key": apiKey } : {}, signal: AbortSignal.timeout(12000)
+    });
+    if (response.ok) data = await response.json();
+  } catch {}
+  if (request !== modelRequest) return;
+  updateModelSelect(data?.models?.length ? data.models : modelList);
+  status.textContent = data?.live ? "계정의 모델 목록을 확인했습니다" : apiKey ? "목록 조회 실패 · 내장 목록 사용" : "내장 모델 목록";
+}
+
+function renderUpload() {
+  byId("uploadToggle").classList.toggle("on", uploadEnabled);
+  byId("uploadToggle").setAttribute("aria-checked", String(uploadEnabled));
+  byId("folderSection").hidden = !uploadEnabled;
+  byId("openFolderBtn").hidden = !imgSavePath;
+  byId("folderPathDisplay").textContent = imgSavePath || "이미지 저장 폴더를 선택하세요";
+  byId("folderPathDisplay").title = imgSavePath;
+}
+
 window.addEventListener("DOMContentLoaded", () => {
-  // localStorage 복원
-  const savedKey    = localStorage.getItem("gemini_api_key");
-  const savedModel  = localStorage.getItem("gemini_model");
-  const savedUpload = localStorage.getItem("upload_mode");
-  const savedImg    = localStorage.getItem("image_mode");
-  const savedPath   = localStorage.getItem("img_save_path");
-  const savedOverview = localStorage.getItem("overview_open");
-
-  if (savedKey) document.getElementById("apiKeyInput").value = savedKey;
-  if (savedModel) {
-    const modelMigration = {
-      "gemini-3.5-flash": "gemini-3.5-flash-lite",
-      "gemini-3.1-pro": "gemini-3.1-pro-preview"
-    };
-    const migratedModel = modelMigration[savedModel] || savedModel;
-    const select = document.getElementById("modelSelect");
-    if ([...select.options].some(option => option.value === migratedModel)) {
-      select.value = migratedModel;
-      localStorage.setItem("gemini_model", migratedModel);
-    } else {
-      localStorage.removeItem("gemini_model");
-    }
-  }
-  if (savedUpload === "1") { uploadEnabled = true; document.getElementById("uploadToggle").classList.add("on"); document.getElementById("folderSection").style.display = "block"; }
-  if (savedImg === "adult") { imageMode = "adult"; document.getElementById("segSafe").classList.remove("active"); document.getElementById("segAdult").classList.add("active"); }
-  if (savedPath) {
-    imgSavePath = savedPath;
-    document.getElementById("folderPathDisplay").textContent = imgSavePath;
-    document.getElementById("folderPathDisplay").style.color = "var(--text)";
-  }
-  if (savedOverview === "0") {
-    overviewOpen = false;
-    document.getElementById("segOverviewOpen").classList.remove("active");
-    document.getElementById("segOverviewClosed").classList.add("active");
-  }
-
-  document.getElementById("urlInput").addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+  byId("apiKeyInput").value = localStorage.getItem("gemini_api_key") || "";
+  modelList = Array.from(byId("modelSelect").options, option => option.value);
+  updateModelSelect(modelList);
+  if (byId("apiKeyInput").value) refreshModels();
+  uploadEnabled = localStorage.getItem("upload_mode") === "1";
+  imgSavePath = localStorage.getItem("img_save_path") || "";
+  renderUpload();
+  setImageMode(localStorage.getItem("image_mode") === "adult" ? "adult" : "safe");
+  setOverviewState(localStorage.getItem("overview_open") !== "0");
+  byId("reviewToggle").checked = localStorage.getItem("egs_reviews") !== "0";
+  byId("myMemoryToggle").checked = localStorage.getItem("egs_mymemory") !== "0";
+  setOutputMode(localStorage.getItem("output_mode"));
+  byId("urlInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) run(); });
+  byId("urlInput").addEventListener("input", () => {
+    if (busy || !generatedHtml) return;
+    clearLog();
+  });
   checkProxy();
 });
 
@@ -312,6 +464,8 @@ async function openLogFolder() {
 }
 
 function saveKey() {
+  modelRequest++;
+  byId("modelStatus").textContent = "키 입력 후 모델 목록을 확인합니다";
   localStorage.setItem("gemini_api_key", document.getElementById("apiKeyInput").value.trim());
   const b = document.getElementById("saveBadge");
   b.classList.add("show"); clearTimeout(b._t);
@@ -324,30 +478,32 @@ function saveModel() {
 
 function toggleUpload() {
   uploadEnabled = !uploadEnabled;
-  document.getElementById("uploadToggle").classList.toggle("on", uploadEnabled);
-  document.getElementById("folderSection").style.display = uploadEnabled ? "block" : "none";
+  renderUpload();
   localStorage.setItem("upload_mode", uploadEnabled ? "1" : "0");
 }
 
 async function selectFolder() {
-  const r = await fetch(`${LOCAL_SERVER}/selectfolder`);
-  const d = await r.json();
-  if (d.canceled) return;
-  imgSavePath = d.folderPath;
-  localStorage.setItem("img_save_path", imgSavePath);
-  document.getElementById("folderPathDisplay").textContent = imgSavePath;
-  document.getElementById("folderPathDisplay").style.color = "var(--text)";
+  try {
+    const d = await (await fetch(LOCAL_SERVER + "/selectfolder")).json();
+    if (d.error) throw new Error();
+    if (d.canceled || !d.folderPath) return;
+    imgSavePath = d.folderPath;
+    localStorage.setItem("img_save_path", imgSavePath);
+    renderUpload();
+  } catch { log("폴더를 선택하지 못했습니다.", "fail"); }
 }
 
-function openSavedFolder() {
-  if (!imgSavePath) return;
-  fetch(`${LOCAL_SERVER}/openfolder?path=` + encodeURIComponent(imgSavePath));
+async function openSavedFolder() {
+  try {
+    const r = await fetch(LOCAL_SERVER + "/openfolder?path=" + encodeURIComponent(imgSavePath), {headers:{"X-VNDB-App":"1"}});
+    if (!r.ok) throw new Error();
+  } catch { log("저장 폴더를 다시 선택해주세요.", "fail"); }
 }
 
 function setImageMode(mode) {
   imageMode = mode;
-  document.getElementById("segSafe").classList.toggle("active", mode === "safe");
-  document.getElementById("segAdult").classList.toggle("active", mode === "adult");
+  selectSegment("segSafe", mode === "safe");
+  selectSegment("segAdult", mode === "adult");
   localStorage.setItem("image_mode", mode);
 }
 
@@ -357,14 +513,15 @@ function applyOverviewState(html, isOpen = overviewOpen) {
 }
 
 function setOverviewState(isOpen) {
+  if (busy) return;
   overviewOpen = Boolean(isOpen);
-  document.getElementById("segOverviewOpen").classList.toggle("active", overviewOpen);
-  document.getElementById("segOverviewClosed").classList.toggle("active", !overviewOpen);
+  selectSegment("segOverviewOpen", overviewOpen);
+  selectSegment("segOverviewClosed", !overviewOpen);
   localStorage.setItem("overview_open", overviewOpen ? "1" : "0");
-
-  if (generatedHtml) {
-    generatedHtml = applyOverviewState(generatedHtml, overviewOpen);
-    document.getElementById("codeBox").textContent = generatedHtml;
+  const next = applyOverviewState(generatedHtml);
+  if (next !== generatedHtml) {
+    showResult(next);
+    log("작품 소개 상태를 변경했습니다. 다시 복사하면 적용됩니다.", "ok");
   }
 }
 
@@ -378,16 +535,21 @@ function log(msg, state = "") {
 }
 
 function clearLog() {
-  document.getElementById("logBox").innerHTML = "";
-  document.getElementById("codeBox").textContent = "";
-  document.getElementById("copyMsgBox").classList.remove("show");
+  byId("logBox").replaceChildren();
+  showResult();
+}
+
+function inputId(input, prefix) {
+  const text = input.trim().toLowerCase();
+  const m = text.match(/^(?:(?:https?:\/\/)?(?:www\.)?vndb\.org\/)?([vr][1-9]\d{0,8})(?:\/)?(?:[?#]\S*)?$/)
+    || text.match(/^(?:vndb|vn)(r?[1-9]\d{0,8})$/);
+  if (!m) return null;
+  const id = /^\d/.test(m[1]) ? "v" + m[1] : m[1];
+  return id.startsWith(prefix) ? id : null;
 }
 
 function extractId(url) {
-  const s = url.trim();
-  const m = s.match(/vndb\.org\/(v\d+)/i) || s.match(/^(?:vndb|vn)(\d+)$/i) || s.match(/^v(\d+)$/i);
-  if (!m) return null;
-  return "v" + m[1].replace(/^v/i, "");
+  return inputId(url, "v");
 }
 
 async function resolveToVnId(input) {
@@ -414,10 +576,96 @@ function isEnglishAlias(str) {
   return /^[A-Za-z0-9\s\-_'!?.:,&()]+$/.test(str.trim());
 }
 
-function descToHtml(text) {
-  if (!text) return "<p>(설명 없음)</p>";
-  const clean = text.replace(/\[spoiler\][\s\S]*?\[\/spoiler\]/gi,"").replace(/\[[\w/]+\]/g,"").trim();
-  return clean.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>`<p>${l}</p>`).join("\n<br>\n");
+function safeUrl(value) {
+  if (typeof value !== "string" || !/^https?:\/\/[^\s\\]+$/i.test(value)) return "";
+  try {
+    const u = new URL(value);
+    return u.hostname && !u.username && !u.password ? u.href : "";
+  } catch { return ""; }
+}
+
+function linkHtml(text, url) {
+  const href = safeUrl(url);
+  const label = escapeHtml(text);
+  return href ? `<a href="${escapeHtml(href)}">${label}</a>` : label;
+}
+
+function normalized(value) {
+  return String(value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function languageTitle(vn, lang) {
+  return (vn.titles || []).filter(t => t.lang === lang && t.title?.trim())
+    .sort((a,b) => Number(!!b.official) - Number(!!a.official) || Number(!!b.main) - Number(!!a.main))[0]?.title.trim() || "";
+}
+
+function titleLines(vn, original) {
+  const primary = original || languageTitle(vn, "ja") || languageTitle(vn, vn.olang) ||
+    vn.titles?.find(t => t.main)?.title || vn.alttitle || vn.title || "미상";
+  const english = languageTitle(vn, "en");
+  return english && normalized(primary) !== normalized(english) ? [primary, english] : [primary];
+}
+
+function titleHtml(lines) {
+  return [].concat(lines).map(escapeHtml).join("<br>");
+}
+
+// 번역에는 표시 문구만 보내고 URL은 로컬에서 원래 순서대로 복원한다.
+function parseDescription(text) {
+  const links = [];
+  const source = String(text ?? "").replace(/\r\n?/g, "\n")
+    .replace(/\[spoiler(?:=[^\]]*)?\][\s\S]*?\[\/spoiler\]/gi, "")
+    .replace(/\[(?:\/?(?:b|i|u|s|strike|code|quote|raw|spoiler|center|list|\*)|size=[^\]]*|\/size|color=[^\]]*|\/color)\]/gi, "")
+    .replace(/\[br\]/gi, "\n").replace(/[⟦⟧]/g, "")
+    .replace(/\[img(?:=[^\]]*)?\][\s\S]*?\[\/img\]/gi, "")
+    .replace(/\[\/?(?:img|hr)\]/gi, "")
+    .replace(/\[url=([^\]]*)\]([\s\S]*?)\[\/url\]/gi, (_, value, label) => {
+      const url = safeUrl(value.trim());
+      label = label.replace(/\s+/g, " ").trim();
+      if (!url || !label) return label;
+      const index = links.push(url) - 1;
+      return `⟦L${index}⟧${label}⟦/L${index}⟧`;
+    })
+    .replace(/\[\/?url(?:=[^\]]*)?\]/gi, "").trim();
+  return { source: source === "(설명 없음)" ? "" : source, links };
+}
+
+function renderDescription(text, links) {
+  let index = 0;
+  const rendered = String(text || "").trim().split(/\n+/).map(line => line.trim()).filter(Boolean).map(line => {
+    let last = 0, content = "";
+    for (const match of line.matchAll(/⟦L(\d+)⟧([^⟦⟧]+)⟦\/L\1⟧/g)) {
+      if (match[1] !== String(index) || !links[index] || !match[2].trim()) return null;
+      content += escapeHtml(line.slice(last, match.index)) + linkHtml(match[2], links[index++]);
+      last = match.index + match[0].length;
+    }
+    return `<p>${content}${escapeHtml(line.slice(last))}</p>`;
+  });
+  const html = rendered.join("\n<br>\n");
+  if (rendered.includes(null) || index !== links.length || /[⟦⟧]/.test(html)) return "";
+  return html;
+}
+
+async function descriptionHtml(text, apiKey) {
+  const {source, links} = parseDescription(text);
+  if (!source) return "";
+  if (apiKey) {
+    log("작품 소개 번역 중…", "run");
+    try {
+      const translated = await translateWithGemini(source, apiKey, "desc");
+      const html = renderDescription(translated, links);
+      if (html && !/\[\/?url[=\]]/i.test(translated)) return html;
+      log("번역 중 링크가 변경되어 원문 링크를 복원했습니다.", "fail");
+    } catch (e) {
+      log(e.message === "CONTENT_BLOCKED" ? "번역이 차단되어 원문을 사용합니다." : `작품 소개 번역 실패 · ${e.message} · 원문 사용`, "fail");
+    }
+  }
+  return renderDescription(source, links);
+}
+
+function postTail(descHtml, reviewsHtml = "") {
+  const intro = descHtml ? `<details${overviewOpen ? ' open=""' : ''}>${OVERVIEW_SUMMARY_HTML}<div data-type="detailsContent">\n${descHtml}\n</div></details>\n` : "";
+  return intro + reviewsHtml + "<hr>\n<b>📌 한패출처 :</b>\n<br>\n<br>\n<b>🔗 링크 :</b>\n<hr>\n<br>";
 }
 
 function formatPlayTime(length, lengthMinutes) {
@@ -433,7 +681,8 @@ function formatPlayTime(length, lengthMinutes) {
 }
 
 function buildImagePool(vnData) {
-  const cover  = vnData.image?.url ? { url: vnData.image.url } : null;
+  const cover = vnData.image?.url && (imageMode === "adult" || Math.round(vnData.image.sexual || 0) === 0)
+    ? { url: vnData.image.url } : null;
   const shots  = (vnData.screenshots || []).map(s => ({ url: s.url, sexual: Math.round(s.sexual || 0) }));
   const safe   = shots.filter(s => s.sexual === 0);
   const sug    = shots.filter(s => s.sexual === 1);
@@ -469,11 +718,12 @@ function parseTagTranslations(text) {
 
 function buildTagHtml(rawTags, translatedText = "") {
   if (!rawTags.length) return "<p>This VN has no tags assigned to it (yet).</p>";
-  const translations = parseTagTranslations(translatedText);
+  const parsed = parseTagTranslations(translatedText);
+  const translations = parsed.length === rawTags.length ? parsed : [];
   return rawTags.map((tag, index) => {
     const original = String(tag.name || "").trim();
     const translated = translations[index] || "";
-    const label = tag.id
+    const label = /^g[1-9]\d*$/.test(tag.id)
       ? `<a href="https://vndb.org/${encodeURIComponent(tag.id)}">${escapeHtml(original)}</a>`
       : escapeHtml(original);
     const translation = translated && translated.toLocaleLowerCase() !== original.toLocaleLowerCase()
@@ -487,33 +737,35 @@ function buildHtml(url, originalTitle, developer, publisher, alias, rating, vote
   const ratingStr = rating ? `${(rating/10).toFixed(2)} / 10.00` : "정보 없음";
   const voteStr   = votecount ? `${votecount.toLocaleString()}표` : "정보 없음";
   const playStr   = formatPlayTime(length, lengthMinutes);
-  const pubFmt    = publisher.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>`<p>${s}</p>`).join("\n");
+  const pubFmt    = publisher.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>`<p>${escapeHtml(s)}</p>`).join("\n");
   const topSpacing = "<p><br></p>";
-  const footer = `<hr>\n<b>📌 한패출처 :</b>\n<br>\n<br>\n<b>🔗 링크 :</b>\n<hr>\n<br>`;
+
   const th = 'style="width:100px;"';
   const tagRow = `<tr><td ${th}><b>게임 태그</b></td><td><details><summary>스포 주의 (클릭하여 펼치기)</summary><div data-type="detailsContent">${tagHtml}</div></details></td></tr>`;
 
   return `${topSpacing}
 <table>
-<tr><td ${th}><b>원제</b></td><td>${originalTitle}</td></tr>
-<tr><td ${th}><b>개발사</b></td><td>${developer}</td></tr>
+<tr><td ${th}><b>원제</b></td><td>${titleHtml(originalTitle)}</td></tr>
+<tr><td ${th}><b>개발사</b></td><td>${escapeHtml(developer)}</td></tr>
 <tr><td ${th}><b>퍼블리셔</b></td><td>${pubFmt}</td></tr>
-<tr><td ${th}><b>별칭</b></td><td>${alias}</td></tr>
-<tr><td ${th}><b>VNDB</b></td><td><a href="${url}">${url}</a></td></tr>
-<tr><td ${th}><b>플레이 타임</b></td><td>${playStr}</td></tr>
-<tr><td ${th}><b>연령등급</b></td><td>${ageRating}</td></tr>
-<tr><td ${th}><b>평점</b></td><td>${ratingStr} (${voteStr})</td></tr>
+<tr><td ${th}><b>별칭</b></td><td>${escapeHtml(alias)}</td></tr>
+<tr><td ${th}><b>VNDB</b></td><td>${linkHtml(url, url)}</td></tr>
+<tr><td ${th}><b>플레이 타임</b></td><td>${escapeHtml(playStr)}</td></tr>
+<tr><td ${th}><b>연령등급</b></td><td>${escapeHtml(ageRating)}</td></tr>
+<tr><td ${th}><b>평점</b></td><td>${ratingStr} (${escapeHtml(voteStr)})</td></tr>
 ${tagRow}
 </table>
-<details${overviewOpen ? ' open=""' : ''}>${OVERVIEW_SUMMARY_HTML}<div data-type="detailsContent">
-${descHtml}
-</div></details>
-${footer}`;
+${postTail(descHtml)}`;
+}
+
+function imageFields() {
+  return uploadEnabled ? ", image.url, image.sexual, screenshots.url, screenshots.sexual" : "";
 }
 
 async function fetchVndb(vnId) {
-  const base = "title, alttitle, description, developers.name, aliases, rating, votecount, length, length_minutes, tags.id, tags.name, tags.rating, tags.spoiler, tags.category";
-  const imgs = uploadEnabled ? ", image.url, image.sexual, screenshots.url, screenshots.sexual" : "";
+  const identity = "title, alttitle, olang, titles.lang, titles.title, titles.main, titles.official, released, developers.original, description, developers.name";
+  const base = outputMode === "egs" ? identity : identity + ", aliases, rating, votecount, length, length_minutes, tags.id, tags.name, tags.rating, tags.spoiler, tags.category";
+  const imgs = imageFields();
   const r = await fetch(PROXY_VN, {
     method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({ filters:["id","=",vnId], fields: base+imgs })
@@ -531,14 +783,6 @@ const LANG_CODE = {
   "vi":"VN","id":"ID","nl":"NL","sv":"SE","no":"NO",
   "fi":"FI","da":"DK","sk":"SK","bg":"BG","hr":"HR","ca":"CA","eo":"EO"
 };
-
-async function urlToBase64(url) {
-  const r = await fetch(`${LOCAL_SERVER}/imgproxy?url=${encodeURIComponent(url)}`);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const d = await r.json();
-  if (d.error) throw new Error(d.error);
-  return d.dataUrl;
-}
 
 async function fetchAgeRating(vnId) {
   const r = await fetch(PROXY_RELEASE, {
@@ -582,8 +826,19 @@ async function fetchPublishers(vnId) {
   return available.map(lang=>`[${LANG_CODE[lang]}] ${[...langMap.get(lang)].join(" & ")}`).join("\n");
 }
 
+const GEMINI_ERRORS = {
+  API_KEY_MISSING: "API 키가 입력되지 않았습니다",
+  API_KEY_INVALID: "API 키 또는 접근 권한을 확인해주세요",
+  QUOTA_EXCEEDED: "사용량 또는 요청 속도 제한",
+  MODEL_UNAVAILABLE: "이 모델의 번역 기능을 사용할 수 없습니다",
+  SERVICE_UNAVAILABLE: "Gemini 서버 일시 장애",
+  REQUEST_TIMEOUT: "응답 시간 초과 (45초)",
+  NETWORK_ERROR: "Gemini 연결 실패",
+  EMPTY_RESPONSE: "번역 응답이 비었거나 중단되었습니다"
+};
+
 async function translateWithGemini(text, apiKey, mode="desc") {
-  const model = document.getElementById("modelSelect").value;
+  const model = currentModel || byId("modelSelect").value;
   const r = await fetch(PROXY_TRANSLATE, {
     method:"POST",
     headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
@@ -591,19 +846,13 @@ async function translateWithGemini(text, apiKey, mode="desc") {
   });
   const d = await r.json();
   if (d.error === "CONTENT_BLOCKED") throw new Error("CONTENT_BLOCKED");
-  if (!r.ok) {
-    const labels = {
-      API_KEY_MISSING: "API 키가 입력되지 않았습니다",
-      API_KEY_INVALID: "API 키가 잘못되었거나 사용할 수 없습니다",
-      QUOTA_EXCEEDED: "무료 API 사용량 제한을 초과했습니다",
-      MODEL_UNAVAILABLE: "선택한 모델을 현재 프로젝트에서 사용할 수 없습니다",
-      SERVICE_UNAVAILABLE: "Gemini 서버가 일시적으로 응답하지 않습니다",
-      EMPTY_RESPONSE: "Gemini가 빈 번역 결과를 반환했습니다"
-    };
-    throw new Error(labels[d?.error] || d?.message || d?.error || `HTTP ${r.status}`);
-  }
+  if (!r.ok) throw new Error(GEMINI_ERRORS[d?.error] || `HTTP ${r.status}`);
   if (!d.translated) throw new Error("번역 결과 없음");
-  if (d.fallback && d.model) log(`선택 모델 사용 불가 → ${d.model}로 대체 번역`, "fail");
+  if (d.fallback && d.model) {
+    const reason = GEMINI_ERRORS[d.fallbackReason] || "번역 요청 실패";
+    log(`${model} · ${reason} → 이번 생성은 ${d.model}로 계속합니다.`, "ok");
+    if (busy) currentModel = d.model;
+  }
   return d.translated;
 }
 
@@ -630,65 +879,102 @@ function showCopyMsg() {
   document.getElementById("copyMsgBox").classList.add("show");
 }
 
-async function run() {
-  const url    = document.getElementById("urlInput").value.trim();
-  const apiKey = document.getElementById("apiKeyInput").value.trim();
-  clearLog();
-  document.getElementById("runBtn").disabled = true;
-
-  if (!url) { log("URL을 입력해주세요.", "fail"); document.getElementById("runBtn").disabled=false; return; }
-
-  // 다중 URL 감지 (쉼표로 구분)
-  const tokens = parseMultiUrls(url);
-  if (tokens.length >= 2) {
-    log(`다중 모드: ${tokens.length}개 입력 감지됨`, "ok");
-    const resolved = await resolveMultiTokens(tokens, log);
-    if (!resolved.length) { log("처리 가능한 ID가 없습니다.", "fail"); document.getElementById("runBtn").disabled=false; return; }
-    const html = await runMulti(resolved, apiKey);
-    if (html) {
-      generatedHtml = html;
-      document.getElementById("codeBox").textContent = generatedHtml;
-      copyAsRichText(generatedHtml).then(() => { showCopyMsg(); }).catch(() => {});
-    }
-    document.getElementById("runBtn").disabled = false;
-    return;
+function setBusy(active) {
+  busy = active;
+  for (const input of document.querySelectorAll(".panel-left input, .panel-left button, .panel-left select")) {
+    input.disabled = active;
   }
+  if (!active) updateReviewControls();
+  byId("runBtn").textContent = active ? "처리 중…" : "생성";
+  byId("emptyTitle").textContent = active ? "작품 정보를 불러오는 중입니다" : "생성한 HTML이 여기에 표시됩니다";
+  byId("copyBtn").disabled = byId("txtBtn").disabled = active || !generatedHtml;
+}
 
-  // 단일 입력: 릴리즈(r) 우선 분기 — VN 모드와 완전히 다른 전용 파이프라인
-  const rId = extractReleaseId(url);
-  if (rId) {
-    log(`릴리즈 ID 추출: ${rId}`, "ok");
-    let html;
-    try {
-      html = await runRelease(rId, apiKey, log);
-    } catch (e) {
-      log(`릴리즈 처리 실패: ${e.message}`, "fail");
-      document.getElementById("runBtn").disabled = false;
-      return;
-    }
-    if (html) {
-      generatedHtml = html;
-      document.getElementById("codeBox").textContent = generatedHtml;
-      copyAsRichText(generatedHtml).then(() => { showCopyMsg(); }).catch(() => {});
-    }
-    document.getElementById("runBtn").disabled = false;
-    return;
-  }
-
-  // 단일 입력: VN(v)
-  const vnId = extractId(url);
-  if (!vnId) { log("vndb.org URL이 아니거나 형식이 올바르지 않습니다.", "fail"); document.getElementById("runBtn").disabled=false; return; }
-  log(`ID 추출: ${vnId}`, "ok");
-
-  // 1. VN 데이터
-  log("VNDB VN 데이터 조회 중...", "run");
-  let vnData;
+async function writeResult() {
   try {
-    const res = await fetchVndb(vnId);
-    vnData = res.results?.[0];
-    log("VN 데이터 수신", "ok");
-  } catch(e) { log(`VNDB 호출 실패: ${e.message}`, "fail"); document.getElementById("runBtn").disabled=false; return; }
-  if (!vnData) { log("결과 없음 — ID를 확인해주세요.", "fail"); document.getElementById("runBtn").disabled=false; return; }
+    await copyAsRichText(generatedHtml);
+    showCopyMsg();
+  } catch {
+    log("클립보드에 접근하지 못했습니다. 클립보드 복사를 다시 눌러주세요.", "fail");
+  }
+}
+
+async function run() {
+  if (busy) return;
+  const url = byId("urlInput").value.trim();
+  const apiKey = byId("apiKeyInput").value.trim();
+  const tokens = parseMultiUrls(url);
+  currentModel = byId("modelSelect").value;
+  clearLog();
+  setBusy(true);
+  try {
+    if (!tokens.length) throw new Error("VNDB 주소 또는 ID를 입력해주세요.");
+    if (outputMode === "egs" && (tokens.length > 1 || /\s+/.test(url))) {
+      throw new Error("에로스케이프는 한 작품만 지원합니다. 단일 주소를 입력해주세요.");
+    }
+    if (uploadEnabled && !imgSavePath) throw new Error("이미지 저장 폴더를 선택해주세요.");
+    const rId = extractReleaseId(url);
+    const vId = extractId(url);
+    generatedId = vId || rId || "multi";
+    let html;
+    if (tokens.length > 1) {
+      const resolved = await resolveMultiTokens(tokens, log);
+      if (!resolved.length) throw new Error("처리 가능한 ID가 없습니다.");
+      html = await runMulti(resolved, apiKey);
+    } else if (!vId && !rId) {
+      throw new Error("VNDB 작품(v) 또는 릴리즈(r) 주소를 확인해주세요.");
+    } else if (outputMode === "egs") {
+      const vnId = vId || await chooseReleaseVn(rId);
+      html = await runEgs(vnId, apiKey);
+    } else if (rId) {
+      html = await runRelease(rId, apiKey, log);
+    } else {
+      html = await runSingle(vId, apiKey);
+    }
+    if (!html) return;
+    showResult(html);
+    log("생성 완료", "ok");
+    await writeResult();
+  } catch (error) {
+    log(error.message || "생성에 실패했습니다. 로그 폴더를 확인해주세요.", "fail");
+  } finally {
+    currentModel = null;
+    setBusy(false);
+  }
+}
+
+async function loadVn(vnId) {
+  log(`${vnId} · VNDB 조회 중…`, "run");
+  const data = await fetchVndb(vnId);
+  const vn = data.results?.[0];
+  if (!vn || vn.id !== vnId) throw new Error("작품을 찾지 못했습니다. ID를 확인해주세요.");
+  return vn;
+}
+
+async function saveImages(vnId, vnData) {
+  if (!uploadEnabled) return;
+  const rawUrls = buildImagePool(vnData);
+  log(`이미지 저장 중: ${rawUrls.length}장 (${imageMode==="safe"?"일반":"성인 포함"})...`, "run");
+  let savedCount = 0;
+  await Promise.all(rawUrls.map(async (imgUrl, i) => {
+    const ext = imgUrl.split(".").pop().split("?")[0] || "jpg";
+    const filename = `${vnId}_${String(i+1).padStart(2,"0")}.${ext}`;
+    try {
+      const r = await fetch(`${LOCAL_SERVER}/saveimg`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: imgUrl, folderPath: imgSavePath, filename })
+      });
+      const d = await r.json();
+      if (d.ok) savedCount++;
+      else log(`이미지 저장 실패: ${filename}`, "fail");
+    } catch(e) { log(`이미지 저장 오류: ${e.message}`, "fail"); }
+  }));
+  log(`이미지 저장 완료: ${savedCount}장`, "ok");
+}
+
+async function runSingle(vnId, apiKey) {
+  const vnData = await loadVn(vnId);
 
   const developer     = vnData.developers?.map(d=>d.name).join(", ")||"미상";
   const rawDesc       = vnData.description||"";
@@ -696,37 +982,11 @@ async function run() {
   const votecount     = vnData.votecount||null;
   const length        = vnData.length||null;
   const lengthMinutes = vnData.length_minutes||null;
-  const originalTitle = vnData.alttitle||vnData.title||"미상";
+  const originalTitle = titleLines(vnData);
   log(`원제: ${originalTitle}`, "ok");
   log(`개발사: ${developer}`, "ok");
 
-  // 2. 이미지 (업로드 모드)
-  if (uploadEnabled) {
-    if (!imgSavePath) {
-      log("이미지 저장 폴더가 설정되지 않았습니다. 폴더를 선택해주세요.", "fail");
-      document.getElementById("runBtn").disabled = false;
-      return;
-    }
-    const rawUrls = buildImagePool(vnData);
-    log(`이미지 저장 중: ${rawUrls.length}장 (${imageMode==="safe"?"일반":"성인 포함"})...`, "run");
-    let savedCount = 0;
-    await Promise.all(rawUrls.map(async (imgUrl, i) => {
-      const ext = imgUrl.split(".").pop().split("?")[0] || "jpg";
-      const filename = `${vnId}_${String(i+1).padStart(2,"0")}.${ext}`;
-      try {
-        const r = await fetch(`${LOCAL_SERVER}/saveimg`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: imgUrl, folderPath: imgSavePath, filename })
-        });
-        const d = await r.json();
-        if (d.ok) savedCount++;
-        else log(`이미지 저장 실패: ${filename}`, "fail");
-      } catch(e) { log(`이미지 저장 오류: ${e.message}`, "fail"); }
-    }));
-    log(`이미지 저장 완료: ${savedCount}장 → ${imgSavePath}`, "ok");
-    document.getElementById("openFolderBtn").style.display = "block";
-  }
+  await saveImages(vnId, vnData);
 
   // 3. 퍼블리셔 + 연령등급 병렬 조회
   log("퍼블리셔 / 연령등급 조회 중...", "run");
@@ -747,7 +1007,7 @@ async function run() {
     if (!apiKey) { aliasResult = engAliases.join(", "); log("API Key 없음 → 별칭 변환 생략", "fail"); }
     else {
       log("별칭 한국어 발음 변환 중...", "run");
-      try { aliasResult = await translateWithGemini(engAliases.join(", "), apiKey, "alias"); log(`별칭: ${aliasResult}`, "ok"); }
+      try { aliasResult = await translateWithGemini(engAliases.join(", "), apiKey, "alias"); log("별칭 변환 완료", "ok"); }
       catch(e) {
         aliasResult = engAliases.join(", ");
         log(e.message==="CONTENT_BLOCKED" ? "별칭 변환 — Gemini가 거부했습니다. 원문 사용" : `별칭 변환 실패: ${e.message}`, "fail");
@@ -755,19 +1015,7 @@ async function run() {
     }
   } else { log("영문 별칭 없음", "ok"); }
 
-  // 5. Description 번역
-  let descHtml;
-  if (!rawDesc) { descHtml = "<p>(설명 없음)</p>"; }
-  else if (!apiKey) { log("API Key 없음 → 원문 삽입", "fail"); descHtml = descToHtml(rawDesc); }
-  else {
-    const model = document.getElementById("modelSelect").value;
-    log(`Description 번역 중... (${model})`, "run");
-    try { descHtml = descToHtml(await translateWithGemini(rawDesc, apiKey, "desc")); log("번역 완료", "ok"); }
-    catch(e) {
-      log(e.message==="CONTENT_BLOCKED" ? "번역 거부 — Gemini 콘텐츠 필터로 인해 거부되었습니다. 원문 삽입" : `번역 실패: ${e.message} → 원문 삽입`, "fail");
-      descHtml = descToHtml(rawDesc);
-    }
-  }
+  const descHtml = await descriptionHtml(rawDesc, apiKey);
 
   // 6. 태그 처리
   const rawTags = (vnData.tags||[]).sort((a,b)=>b.rating-a.rating).slice(0,5);
@@ -789,34 +1037,326 @@ async function run() {
     log("태그 정보 없음", "ok");
   }
 
-  // 7. HTML 생성 + 자동 복사
+  // 단일 작품 HTML 생성
   const tagHtml = buildTagHtml(rawTags, translatedTags);
-  generatedHtml = buildHtml(`https://vndb.org/${vnId}`, originalTitle, developer, publisher, aliasResult, rating, votecount, length, lengthMinutes, descHtml, ageRating, tagHtml);
-  document.getElementById("codeBox").textContent = generatedHtml;
-  log("생성 완료 ✓", "ok");
-
-  copyAsRichText(generatedHtml).then(() => { showCopyMsg(); }).catch(()=>{});
-
-  document.getElementById("runBtn").disabled = false;
+  return buildHtml(`https://vndb.org/${vnId}`, originalTitle, developer, publisher, aliasResult, rating, votecount, length, lengthMinutes, descHtml, ageRating, tagHtml);
 }
 
-function copyCode() {
-  copyAsRichText(generatedHtml).then(() => {
-    showCopyMsg();
-    const btn = event.target, orig = btn.textContent;
-    btn.textContent = "복사됨 ✓";
-    setTimeout(() => btn.textContent = orig, 1500);
-  });
+async function copyCode() {
+  if (busy || !generatedHtml) return;
+  setBusy(true);
+  try { await writeResult(); }
+  finally { setBusy(false); }
 }
 
 function downloadTxt() {
-  const vnId = extractId(document.getElementById("urlInput").value) || extractReleaseId(document.getElementById("urlInput").value) || "output";
+  if (busy || !generatedHtml) return;
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([generatedHtml],{type:"text/plain;charset=utf-8"}));
-  a.download = `vndb_${vnId}.txt`;
+  a.href = URL.createObjectURL(new Blob([generatedHtml], { type:"text/plain;charset=utf-8" }));
+  a.download = `${outputMode}_${generatedId}.txt`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// ---- 에로스케이프 출력 ----
+const EGS_SITE = "https://erogamescape.org/~ap2/ero/toukei_kaiseki/";
+const JP_KO = {
+  "ブランド":"브랜드", "発売日":"발매일", "18禁等":"연령 등급", "対応OS":"지원 OS",
+  "中央値":"중앙값", "平均値":"평균값", "データ数":"평가 수", "標準偏差":"표준편차",
+  "最高点":"최고점", "最低点":"최저점", "プレイ時間中央値":"플레이 시간",
+  "面白くなってきた時間中央値":"재미가 붙은 시점", "時間":"시간",
+  "その他":"기타", "ブラウザ":"브라우저", "未定":"미정", "不明":"미상", "スマートフォン":"스마트폰"
+};
+
+function localTerm(value) {
+  return Object.hasOwn(JP_KO, value) ? JP_KO[value] : value;
+}
+
+function chooseItem(title, hint, items, label) {
+  const dialog = byId("choiceDialog");
+  byId("choiceTitle").textContent = title;
+  byId("choiceHint").textContent = hint;
+  return new Promise((resolve, reject) => {
+    let selected;
+    byId("choices").replaceChildren(...items.map(item => {
+      const button = document.createElement("button");
+      button.className = "secondary";
+      button.textContent = label(item);
+      button.onclick = () => { selected = item; dialog.close(); };
+      return button;
+    }));
+    dialog.onclose = () => {
+      byId("choices").replaceChildren();
+      dialog.onclose = null;
+      if (selected) resolve(selected);
+      else reject(new Error("선택을 취소했습니다."));
+    };
+    dialog.showModal();
+  });
+}
+
+async function chooseReleaseVn(rId) {
+  const response = await fetch(PROXY_RELEASE, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filters:["id","=",rId], fields:"vns.id, vns.title, vns.alttitle", results:1 })
+  });
+  if (!response.ok) throw new Error(`릴리즈 조회 실패 (HTTP ${response.status})`);
+  const vns = (await response.json()).results?.[0]?.vns?.filter(v => /^v[1-9]\d{0,8}$/.test(v.id)) || [];
+  if (!vns.length) throw new Error("릴리즈에 연결된 작품이 없습니다.");
+  if (vns.length === 1) return vns[0].id;
+  return (await chooseItem("연결된 작품 선택", "통계를 가져올 작품을 선택해주세요.", vns,
+    v => `${v.alttitle || v.title}  ·  ${v.id}`)).id;
+}
+
+async function askEgs(input) {
+  const automatic = input.table === undefined;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort("timeout"), automatic ? 300000 : 12000);
+  if (automatic) {
+    egsRequest = controller;
+    byId("cancelEgs").hidden = byId("cancelEgs").disabled = false;
+  }
+  try {
+    const response = await fetch(LOCAL_SERVER + "/egs", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-VNDB-App": "1" },
+      body: JSON.stringify(input), signal: controller.signal
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(response.status === 413 ? "결과 표만 복사해주세요." : data.error);
+    return data;
+  } catch (err) {
+    if (controller.signal.aborted) throw new Error(controller.signal.reason === "timeout"
+      ? "에로스케이프 응답 시간이 초과됐습니다." : "조회가 취소되었습니다.");
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (controller === egsRequest) {
+      egsRequest = null;
+      byId("cancelEgs").hidden = true;
+    }
+  }
+}
+
+async function copyQuery() {
+  const dialog = byId("importDialog");
+  try {
+    await navigator.clipboard.writeText(byId("queryBox").value);
+    byId("queryCopy").textContent = "조회문 복사됨 ✓";
+  } catch {
+    dialog.querySelector("details").open = true;
+    byId("queryBox").select();
+    byId("importError").textContent = "선택된 조회문을 Ctrl + C로 복사하세요.";
+  }
+}
+
+function importTable(input, query, reason) {
+  const dialog = byId("importDialog");
+  const messages = {
+    SECURITY: "사이트 보안 확인이 끝나지 않았습니다.",
+    RESTRICTED: "에로스케이프에서 앱의 접근을 제한했습니다.",
+    TIMEOUT: "사이트 응답 시간이 초과됐습니다.",
+    NETWORK: "에로스케이프에 연결하지 못했습니다.",
+    TOO_LARGE: "결과 크기가 가져오기 한도를 넘었습니다.",
+    SQL_ERROR: "공식 사이트에서 조회 오류를 반환했습니다."
+  };
+  byId("importReason").textContent = (messages[reason] || "사이트에서 받은 결과 표를 읽지 못했습니다.") +
+    " 공식 화면에서 직접 조회한 결과를 가져올 수 있습니다.";
+  const submit = byId("importBtn");
+  byId("queryCopy").textContent = "조회문 복사";
+  byId("queryBox").value = query;
+  byId("tableBox").value = "";
+  byId("importError").textContent = "";
+  dialog.querySelector("details").open = false;
+  return new Promise((resolve, reject) => {
+    let games;
+    let active = true;
+    submit.disabled = false;
+    submit.onclick = async () => {
+      if (submit.disabled) return;
+      submit.disabled = true;
+      try {
+        const data = await askEgs({ ...input, table: byId("tableBox").value });
+        if (!active || !dialog.open) return;
+        if (!data.games?.length) throw new Error("일치하는 작품이 없습니다. 입력한 주소와 원제를 확인해주세요.");
+        games = data.games;
+        dialog.close();
+      } catch (e) {
+        if (active) byId("importError").textContent = e.message;
+      } finally {
+        if (active) submit.disabled = false;
+      }
+    };
+    dialog.onclose = () => {
+      active = false;
+      dialog.onclose = submit.onclick = null;
+      byId("tableBox").value = "";
+      byId("queryBox").value = "";
+      if (games) resolve(games);
+      else reject(new Error("통계 가져오기를 취소했습니다."));
+    };
+    dialog.showModal();
+  });
+}
+
+async function matchGame(vn, games) {
+  const key = "egs_match_" + vn.id;
+  const existing = games.find(game => game.game_id === localStorage.getItem(key));
+  if (existing) return existing;
+  const brands = (vn.developers || []).flatMap(d => [d.original, d.name]).filter(Boolean);
+  const compare = game => [
+    brands.some(b => normalized(b) === normalized(game.brandname)) && "브랜드 일치",
+    game.sellday && game.sellday === vn.released && "발매일 일치"
+  ].filter(Boolean);
+  const sorted = [...games].sort((a, b) => compare(b).length - compare(a).length);
+  const first = sorted[0];
+  if (!first) throw new Error("일치하는 작품이 없습니다.");
+  const sure = first.vndb === vn.id || (!first.vndb && compare(first).length === 2);
+  const chosen = sorted.length === 1 && sure ? first : await chooseItem(
+    "에로스케이프 작품 확인",
+    [titleLines(vn)[0], brands.join(" / "), vn.released].filter(Boolean).join(" · "),
+    sorted, g => [g.gamename, g.brandname, g.sellday, "ID " + g.game_id, ...compare(g),
+      g.vndb && g.vndb !== vn.id && "다른 VNDB ID " + g.vndb].filter(Boolean).join(" · ")
+  );
+  localStorage.setItem(key, chosen.game_id);
+  return chosen;
+}
+
+function reviewHtml(game) {
+  if (!game.reviews?.length) return "";
+  const ordinals = ["첫", "두", "세", "네"];
+  const bodies = game.reviews.map((review, index) => {
+    const url = new URL("user_game.php", EGS_SITE);
+    url.searchParams.set("game", game.game_id);
+    url.searchParams.set("user", review.user);
+    url.hash = "soft-title";
+    const title = `${ordinals[index]} 번째 리뷰 (${review.score}점)`;
+    const body = escapeHtml(review.text).replace(/\r\n?|\n/g, "<br>");
+    return `<p><b>${linkHtml(title, url.href)}</b></p>\n<p>${body}</p>`;
+  });
+  return `<details><summary><b>에로스케이프 유저 리뷰 — 펼치기/닫기 (스포주의)</b></summary><div data-type="detailsContent">
+${bodies.join("\n<hr>\n")}
+</div></details>\n`;
+}
+
+async function translateReviews(reviews, apiKey, useMyMemory) {
+  const result = [];
+  for (const review of reviews) {
+    const text = review.text;
+    const index = result.length + 1;
+    let translated = "";
+    let blocked = false;
+    if (apiKey) {
+      try {
+        translated = await translateWithGemini(text, apiKey, "review");
+        log(`리뷰 ${index} · Gemini 번역 완료`, "ok");
+      } catch (error) {
+        blocked = error.message === "CONTENT_BLOCKED";
+        log(`리뷰 ${index} · ${blocked ? "안전 정책 차단" : "Gemini 번역 실패"}`, "fail");
+      }
+    }
+    if (!translated && !blocked && useMyMemory) {
+      try {
+        const response = await fetch(LOCAL_SERVER + "/review/mymemory", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-VNDB-App": "1" },
+          body: JSON.stringify({ text }), signal: AbortSignal.timeout(50000)
+        });
+        const data = await response.json();
+        if (data.error === "QUOTA_EXCEEDED") {
+          useMyMemory = false;
+          log("MyMemory 사용 한도에 도달했습니다.", "fail");
+        }
+        if (response.ok && typeof data.translated === "string" && data.translated.trim()) {
+          translated = data.translated;
+          log(`리뷰 ${index} · MyMemory 번역 완료`, "ok");
+        }
+      } catch {
+        log("MyMemory 연결 실패", "fail");
+      }
+    }
+    if (!translated) log(`리뷰 ${index} · 일본어 원문 사용`, "ok");
+    result.push({ ...review, text: translated || text });
+  }
+  return result;
+}
+
+async function translatePovs(povs, apiKey) {
+  if (!apiKey || !povs.length) return povs;
+  try {
+    const text = await translateWithGemini(povs.map(p => p.title).join("\n"), apiKey, "tags");
+    const labels = parseTagTranslations(text);
+    if (labels.length === povs.length) return povs.map((p, i) => ({ ...p, label: labels[i] }));
+  } catch {}
+  log("게임 태그는 일본어 원문을 사용합니다.", "ok");
+  return povs;
+}
+
+function povHtml(povs) {
+  if (!povs?.length) return "";
+  const tags = povs.map(p => {
+    const title = linkHtml(p.title, EGS_SITE + "povlist.php?pov_id=" + encodeURIComponent(p.id));
+    const label = p.label && normalized(p.label) !== normalized(p.title) ? ` (${escapeHtml(p.label)})` : "";
+    return `<p>${title}${label}</p>`;
+  });
+  return `<details><summary>스포일러 주의 (클릭하여 펼치기)</summary><div data-type="detailsContent">${tags.join("\n")}</div></details>`;
+}
+
+function buildEgsHtml(vn, game, descHtml) {
+  const rows = [];
+  function row(label, content) {
+    if (content) rows.push(`<tr><td style="width:150px;"><b>${escapeHtml(localTerm(label))}</b></td><td>${content}</td></tr>`);
+  }
+  function value(field, unit = "") {
+    const v = game[field];
+    return v !== "" && v != null ? escapeHtml(v) + unit : "";
+  }
+  function pair(left, right, a, b) {
+    const names = [a && localTerm(left), b && localTerm(right)].filter(Boolean);
+    row(names.join(" / "), [a, b].filter(Boolean).join(" / "));
+  }
+  const [primary, english] = titleLines(vn, game.gamename);
+  const detail = EGS_SITE + "game.php?game=" + encodeURIComponent(game.game_id);
+  const titles = [linkHtml(primary, detail), escapeHtml(english)];
+  row("작품명", titles.filter(Boolean).join("<br>"));
+  if (game.brandname) row("ブランド", linkHtml(game.brandname, game.brand_url));
+  row("発売日", escapeHtml(game.sellday).replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, "$1년 $2월 $3일"));
+  row("플랫폼", escapeHtml(localTerm(game.model)));
+  row("성인 게임 여부", /^(t|true|1)$/i.test(game.erogame) ? "예" : /^(f|false|0)$/i.test(game.erogame) ? "아니요" : "");
+  const rated = game.count2 == null || game.count2 === "" || Number(game.count2) > 0;
+  if (rated) pair("中央値", "平均値", value("median", "점"), value("average2", "점"));
+  pair("データ数", "標準偏差", value("count2", "건"), rated && value("stdev"));
+  if (rated) pair("最高点", "最低点", value("max2", "점"), value("min2", "점"));
+  const playTime = value("total_play_time_median", localTerm("時間"));
+  const funTime = value("time_before_understanding_fun_median", localTerm("時間"));
+  row("プレイ時間中央値", playTime);
+  row("面白くなってきた時間中央値", funTime);
+  row("게임 태그", povHtml(game.povs));
+  return `<p><br></p>\n<table>\n${rows.join("\n")}\n</table>\n${postTail(descHtml, reviewHtml(game))}`;
+}
+
+async function runEgs(vnId, apiKey) {
+  const vn = await loadVn(vnId);
+  const reviews = byId("reviewToggle").checked;
+  byId("importTitle").textContent = "에로스케이프 통계 가져오기 · " + vnId;
+  const useMyMemory = byId("myMemoryToggle").checked;
+  const input = { vnId, title: languageTitle(vn, "ja") || (vn.olang === "ja" ? titleLines(vn)[0] : ""), reviews };
+  log("에로스케이프 조회 중… 보안 확인 창이 열리면 직접 확인해주세요.", "run");
+  const data = await askEgs(input);
+  if (data.reason === "CLOSED") throw new Error("사이트 확인 창을 닫아 조회를 취소했습니다.");
+  if (data.reason === "RATE_LIMIT") throw new Error("에로스케이프 요청이 제한되었습니다. 잠시 후 다시 시도해주세요.");
+  if (data.cached) log("최근에 가져온 에로스케이프 통계를 사용합니다.", "ok");
+  const games = data.games || await importTable(input, data.query, data.reason);
+  const game = await matchGame(vn, games);
+  log(`에로스케이프 · ${game.gamename} (${game.game_id})`, "ok");
+  await saveImages(vnId, vn);
+  const intro = await descriptionHtml(vn.description, apiKey);
+  const povs = await translatePovs(game.povs || [], apiKey);
+  const selected = reviews ? game.reviews : [];
+  if (reviews && !selected.length) log("본문이 있는 공개 리뷰가 없습니다.", "ok");
+  const translated = await translateReviews(selected, apiKey, useMyMemory);
+  return buildEgsHtml(vn, { ...game, povs, reviews: translated }, intro);
+}
+
+// ---- 다중 모드 (multi_mode.js 인라인) ----
 // ---- 다중 모드 (multi_mode.js 인라인) ----
 /**
  * MULTI_MODE.JS
@@ -887,7 +1427,7 @@ async function fetchVndbMulti(vnId) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       filters: ["id", "=", vnId],
-      fields: "title, alttitle, description, developers.name, rating, votecount, length, length_minutes, tags.id, tags.name, tags.rating, tags.spoiler"
+      fields: "title, alttitle, olang, titles.lang, titles.title, titles.main, titles.official, developers.name, rating, votecount, length, length_minutes, tags.id, tags.name, tags.rating, tags.spoiler" + imageFields()
     })
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -910,7 +1450,7 @@ async function translateTagsMulti(tagNames, apiKey, vnId) {
 // ---- 단일 게임 테이블 HTML 생성 ----
 
 function buildMultiGameTable(vnId, vnData, tagHtml, displayUrl) {
-  const originalTitle = vnData.alttitle || vnData.title || "미상";
+  const originalTitle = titleHtml(titleLines(vnData));
   const developer = vnData.developers?.map(d => d.name).join(", ") || "미상";
   const vnUrl = displayUrl || `https://vndb.org/${vnId}`;
   const playStr = formatPlayTime(vnData.length || null, vnData.length_minutes || null);
@@ -926,12 +1466,12 @@ function buildMultiGameTable(vnId, vnData, tagHtml, displayUrl) {
 <tr><td colspan="2"><b>제목</b></td></tr>
 <tr><td colspan="2"><b>이미지</b></td></tr>
 <tr><td ${tw}><b>원제</b></td><td>${originalTitle}</td></tr>
-<tr><td ${tw}><b>개발사</b></td><td>${developer}</td></tr>
-<tr><td ${tw}><b>VNDB</b></td><td><a href="${vnUrl}">${vnUrl}</a></td></tr>
-<tr><td ${tw}><b>플레이 타임</b></td><td>${playStr}</td></tr>
-<tr><td ${tw}><b>평점</b></td><td>${ratingStr} (${voteStr})</td></tr>
+<tr><td ${tw}><b>개발사</b></td><td>${escapeHtml(developer)}</td></tr>
+<tr><td ${tw}><b>VNDB</b></td><td>${linkHtml(vnUrl, vnUrl)}</td></tr>
+<tr><td ${tw}><b>플레이 타임</b></td><td>${escapeHtml(playStr)}</td></tr>
+<tr><td ${tw}><b>평점</b></td><td>${ratingStr} (${escapeHtml(voteStr)})</td></tr>
 ${tagRow}
-<tr><td ${tw}><b>📌 한패출처</b></td><td></td></tr>
+<tr><td ${tw}><b>한패출처</b></td><td></td></tr>
 <tr><td ${tw}><b>특이사항</b></td><td></td></tr>
 </table>`;
 }
@@ -940,6 +1480,7 @@ ${tagRow}
 
 async function runMulti(resolvedTokens, apiKey) {
   const tables = [];
+  const fetched = new Map();
 
   for (let i = 0; i < resolvedTokens.length; i++) {
     const { vnId, displayUrl } = resolvedTokens[i];
@@ -948,8 +1489,10 @@ async function runMulti(resolvedTokens, apiKey) {
     // VN 데이터 조회
     let vnData;
     try {
-      vnData = await fetchVndbMulti(vnId);
+      vnData = fetched.get(vnId) || await fetchVndbMulti(vnId);
       if (!vnData) { log(`${vnId} — 결과 없음, 건너뜀`, "fail"); continue; }
+      if (!fetched.has(vnId)) await saveImages(vnId, vnData);
+      fetched.set(vnId, vnData);
       log(`${vnId} — ${vnData.alttitle || vnData.title}`, "ok");
     } catch (e) {
       log(`${vnId} — 조회 실패: ${e.message}`, "fail");
@@ -986,30 +1529,16 @@ async function runMulti(resolvedTokens, apiKey) {
 /**
  * RELEASE_MODE.JS
  * ================
- * 검색창에 릴리즈(r) 주소가 단독으로 입력됐을 때의 전용 파이프라인.
+ *
+ * 목적: 검색창에 릴리즈(r) 주소가 단독으로 입력됐을 때의 전용 파이프라인.
  * VN 주소(v) 입력과는 완전히 다른 출력 폼을 사용한다.
  *
- * 데이터 소스 우선순위:
- *   1. /release 단일 호출 (title, alttitle, minage, released, producers, vns.* 전부 중첩 조회)
- *   2. 릴리즈 자체에 없는 값(개발사 미표시, 연령등급 null)만 별도 호출로 보강
- *      - 개발사 없음 → /vn 호출 (developers.name)
- *      - 연령등급 null → 기존 fetchAgeRating(vnId) 재사용 (VN의 ja 릴리즈 집계)
- *   3. 평점/게임태그는 release 쿼리에 vns.rating/vns.votecount/vns.tags.*로 중첩 조회하므로
- *      별도 호출 불필요
- *
- * 관련제품(Relation) 항목은 VNDB Kana API가 노출하지 않는 필드라 제외됨.
+ * VN별 원제와 영어 제목은 titles.lang 기준으로 고르고 별도 타이틀 행은 유지한다.
  */
 
-// ---- 릴리즈 ID 추출 ----
-
 function extractReleaseId(url) {
-  const s = url.trim();
-  const m = s.match(/vndb\.org\/(r\d+)/i) || s.match(/^(?:vndb|vn)r(\d+)$/i) || s.match(/^r(\d+)$/i);
-  if (!m) return null;
-  return "r" + m[1].replace(/^r/i, "");
+  return inputId(url, "r");
 }
-
-// ---- 릴리즈 데이터 조회 (VN 중첩 필드 포함 단일 호출) ----
 
 async function fetchReleaseFull(rId) {
   const r = await fetch(PROXY_RELEASE, {
@@ -1019,7 +1548,8 @@ async function fetchReleaseFull(rId) {
       filters: ["id", "=", rId],
       fields: "title, alttitle, minage, released, languages.lang, " +
                "producers.name, producers.developer, producers.publisher, " +
-               "vns.id, vns.title, vns.alttitle, vns.rating, vns.votecount, " +
+               "vns.id, vns.title, vns.alttitle, vns.olang, vns.titles.lang, vns.titles.title, " +
+               "vns.titles.main, vns.titles.official, vns.rating, vns.votecount, " +
                "vns.tags.id, vns.tags.name, vns.tags.rating, vns.tags.spoiler, vns.tags.category"
     })
   });
@@ -1078,7 +1608,7 @@ function formatReleaseAge(minage) {
 function buildReleaseHtml(rId, release, developer, ageRatingStr, tagHtml, descHtml) {
   const vn = release.vns?.[0] || {};
   const releaseTitle = release.title || vn.title || "미상";
-  const releaseAltTitle = release.alttitle || vn.alttitle || releaseTitle;
+  const releaseAltTitle = titleHtml(titleLines({ ...vn, title: vn.title || release.alttitle || releaseTitle }));
   const publisher = formatReleasePublisher(release);
   const rating = vn.rating || null;
   const votecount = vn.votecount || null;
@@ -1092,26 +1622,17 @@ function buildReleaseHtml(rId, release, developer, ageRatingStr, tagHtml, descHt
 
   return `<p><br></p>
 <table>
-<tr><td ${th}><b>타이틀</b></td><td>${releaseTitle}</td></tr>
+<tr><td ${th}><b>타이틀</b></td><td>${escapeHtml(releaseTitle)}</td></tr>
 <tr><td ${th}><b>원제</b></td><td>${releaseAltTitle}</td></tr>
-<tr><td ${th}><b>개발사</b></td><td>${developer || "미상"}</td></tr>
-<tr><td ${th}><b>퍼블리셔</b></td><td>${publisher}</td></tr>
-<tr><td ${th}><b>VNDB</b></td><td><a href="${releaseUrl}">${releaseUrl}</a></td></tr>
-<tr><td ${th}><b>발매일</b></td><td>${release.released || "정보 없음"}</td></tr>
-<tr><td ${th}><b>연령등급</b></td><td>${ageRatingStr}</td></tr>
-<tr><td ${th}><b>평점</b></td><td>${ratingStr} (${voteStr})</td></tr>
+<tr><td ${th}><b>개발사</b></td><td>${escapeHtml(developer || "미상")}</td></tr>
+<tr><td ${th}><b>퍼블리셔</b></td><td>${publisher.split("\n").map(escapeHtml).join("<br>")}</td></tr>
+<tr><td ${th}><b>VNDB</b></td><td>${linkHtml(releaseUrl, releaseUrl)}</td></tr>
+<tr><td ${th}><b>발매일</b></td><td>${escapeHtml(release.released || "정보 없음")}</td></tr>
+<tr><td ${th}><b>연령등급</b></td><td>${escapeHtml(ageRatingStr)}</td></tr>
+<tr><td ${th}><b>평점</b></td><td>${ratingStr} (${escapeHtml(voteStr)})</td></tr>
 ${tagRow}
 </table>
-<details${overviewOpen ? ' open=""' : ''}>${OVERVIEW_SUMMARY_HTML}<div data-type="detailsContent">
-${descHtml}
-</div></details>
-<hr>
-<b>📌 한패출처 :</b>
-<br>
-<br>
-<b>🔗 링크 :</b>
-<hr>
-<br>`;
+${postTail(descHtml)}`;
 }
 
 // ---- 릴리즈 모드 메인 진입점 ----
@@ -1164,27 +1685,18 @@ async function runRelease(rId, apiKey, log) {
     }
   }
 
-  // 게임 개요: release에 없는 필드라 VN 모드처럼 별도 호출 → 번역 → 완성된 폼으로 병합
-  log("게임 개요 조회 중...", "run");
+  log("작품 소개 조회 중…", "run");
   let rawDesc = "";
-  try { rawDesc = await fetchVnDescription(vnId); }
-  catch (e) { log(`게임 개요 조회 실패: ${e.message}`, "fail"); }
+  try {
+    if (uploadEnabled) {
+      const data = await loadVn(vnId);
+      rawDesc = data.description;
+      await saveImages(vnId, data);
+    } else rawDesc = await fetchVnDescription(vnId);
+  } catch (e) { log(`작품 소개 조회 실패 · ${e.message}`, "fail"); }
 
-  let descHtml;
-  if (!rawDesc) { descHtml = "<p>(설명 없음)</p>"; }
-  else if (!apiKey) { log("API Key 없음 → 원문 삽입", "fail"); descHtml = descToHtml(rawDesc); }
-  else {
-    const model = document.getElementById("modelSelect").value;
-    log(`게임 개요 번역 중... (${model})`, "run");
-    try { descHtml = descToHtml(await translateWithGemini(rawDesc, apiKey, "desc")); log("번역 완료", "ok"); }
-    catch (e) {
-      log(e.message === "CONTENT_BLOCKED" ? "번역 거부 — Gemini 콘텐츠 필터로 인해 거부되었습니다. 원문 삽입" : `번역 실패: ${e.message} → 원문 삽입`, "fail");
-      descHtml = descToHtml(rawDesc);
-    }
-  }
-
+  const descHtml = await descriptionHtml(rawDesc, apiKey);
   const html = buildReleaseHtml(rId, release, developer, ageRatingStr, buildTagHtml(rawTags, translatedTags), descHtml);
-  log("생성 완료 ✓", "ok");
   return html;
 }
 

@@ -68,7 +68,7 @@ async function fetchVndbMulti(vnId) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       filters: ["id", "=", vnId],
-      fields: "title, alttitle, description, developers.name, rating, votecount, length, length_minutes, tags.id, tags.name, tags.rating, tags.spoiler"
+      fields: "title, alttitle, olang, titles.lang, titles.title, titles.main, titles.official, developers.name, rating, votecount, length, length_minutes, tags.id, tags.name, tags.rating, tags.spoiler" + imageFields()
     })
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -91,7 +91,7 @@ async function translateTagsMulti(tagNames, apiKey, vnId) {
 // ---- 단일 게임 테이블 HTML 생성 ----
 
 function buildMultiGameTable(vnId, vnData, tagHtml, displayUrl) {
-  const originalTitle = vnData.alttitle || vnData.title || "미상";
+  const originalTitle = titleHtml(titleLines(vnData));
   const developer = vnData.developers?.map(d => d.name).join(", ") || "미상";
   const vnUrl = displayUrl || `https://vndb.org/${vnId}`;
   const playStr = formatPlayTime(vnData.length || null, vnData.length_minutes || null);
@@ -107,12 +107,12 @@ function buildMultiGameTable(vnId, vnData, tagHtml, displayUrl) {
 <tr><td colspan="2"><b>제목</b></td></tr>
 <tr><td colspan="2"><b>이미지</b></td></tr>
 <tr><td ${tw}><b>원제</b></td><td>${originalTitle}</td></tr>
-<tr><td ${tw}><b>개발사</b></td><td>${developer}</td></tr>
-<tr><td ${tw}><b>VNDB</b></td><td><a href="${vnUrl}">${vnUrl}</a></td></tr>
-<tr><td ${tw}><b>플레이 타임</b></td><td>${playStr}</td></tr>
-<tr><td ${tw}><b>평점</b></td><td>${ratingStr} (${voteStr})</td></tr>
+<tr><td ${tw}><b>개발사</b></td><td>${escapeHtml(developer)}</td></tr>
+<tr><td ${tw}><b>VNDB</b></td><td>${linkHtml(vnUrl, vnUrl)}</td></tr>
+<tr><td ${tw}><b>플레이 타임</b></td><td>${escapeHtml(playStr)}</td></tr>
+<tr><td ${tw}><b>평점</b></td><td>${ratingStr} (${escapeHtml(voteStr)})</td></tr>
 ${tagRow}
-<tr><td ${tw}><b>📌 한패출처</b></td><td></td></tr>
+<tr><td ${tw}><b>한패출처</b></td><td></td></tr>
 <tr><td ${tw}><b>특이사항</b></td><td></td></tr>
 </table>`;
 }
@@ -121,6 +121,7 @@ ${tagRow}
 
 async function runMulti(resolvedTokens, apiKey) {
   const tables = [];
+  const fetched = new Map();
 
   for (let i = 0; i < resolvedTokens.length; i++) {
     const { vnId, displayUrl } = resolvedTokens[i];
@@ -129,8 +130,10 @@ async function runMulti(resolvedTokens, apiKey) {
     // VN 데이터 조회
     let vnData;
     try {
-      vnData = await fetchVndbMulti(vnId);
+      vnData = fetched.get(vnId) || await fetchVndbMulti(vnId);
       if (!vnData) { log(`${vnId} — 결과 없음, 건너뜀`, "fail"); continue; }
+      if (!fetched.has(vnId)) await saveImages(vnId, vnData);
+      fetched.set(vnId, vnData);
       log(`${vnId} — ${vnData.alttitle || vnData.title}`, "ok");
     } catch (e) {
       log(`${vnId} — 조회 실패: ${e.message}`, "fail");

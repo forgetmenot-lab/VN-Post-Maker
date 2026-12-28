@@ -1,7 +1,7 @@
 {
   "name": "vndb-html-generator",
-  "version": "1.41.0",
-  "description": "VNDB → HTML Generator",
+  "version": "1.5.0",
+  "description": "VN Post Maker",
   "author": "YourName",
   "main": "main.js",
   "scripts": {
@@ -14,14 +14,16 @@
     "node-fetch": "^3.3.2"
   },
   "devDependencies": {
-    "electron": "^29.0.0",
-    "electron-builder": "^24.0.0"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "com.vndb.htmlgenerator",
-    "productName": "VNDB HTML Generator",
+    "productName": "VN Post Maker",
     "files": [
       "main.js",
+      "erogamescape.js",
+      "egs_lookup.js",
       "server.js",
       "vndb_tool.html",
       "icon.ico",
@@ -39,7 +41,7 @@
       "icon": "icon.ico"
     },
     "portable": {
-      "artifactName": "VNDB-HTML-Generator.exe"
+      "artifactName": "VN-Post-Maker-v1.5.exe"
     }
   }
 }
