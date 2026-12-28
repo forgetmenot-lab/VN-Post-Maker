@@ -6,7 +6,7 @@
 
 ## 현재 상태
 
-v1.4 완료. 포터블 EXE 빌드 가능 상태. v1.3 릴리즈(r) 전용 출력 폼에 더해 Gemini 무료 API 중심의 모델 선택, R18 번역 프롬프트, 오류 분류 및 fallback 처리가 반영됨. 미해결 기능 요청 없음 (단, 아래 "미완성/보류 항목"의 연령등급 fallback 이슈는 답변 대기 중).
+v1.41 핫픽스 완료. 포터블 EXE 빌드 가능 상태. 로컬 서버 확인을 외부 VNDB API에서 분리하고 개인정보를 제외한 실행별 진단 로그 및 로그 폴더 버튼을 추가함.
 
 ---
 
@@ -14,8 +14,8 @@ v1.4 완료. 포터블 EXE 빌드 가능 상태. v1.3 릴리즈(r) 전용 출력
 
 | 파일 | 상태 | 비고 |
 |------|------|------|
-| `main.js` | ✅ 최신 | Gemini v1.4 모델 allowlist, 태그/설명 프롬프트, 오류 분류와 재시도/fallback 포함 |
-| `vndb_tool.html` | ✅ 최신 | v1.4, 모델 선택 + 다중 모드 + 릴리즈 모드 인라인 |
+| `main.js` | ✅ 최신 | v1.41 로컬 health check, 진단 로그, Gemini 모델 allowlist 및 오류 처리 포함 |
+| `vndb_tool.html` | ✅ 최신 | v1.41, 상태 재시도·로그 폴더 버튼 + 모델 선택 + 다중/릴리즈 모드 인라인 |
 | `multi_mode.js` | ✅ 최신 | 참고용 별도 파일 (실제 로드 안 됨) |
 | `release_mode.js` | ✅ 신규(v1.3) | 참고용 별도 파일 (실제 로드 안 됨), multi_mode.js와 동일 취급 |
 | `server.js` | ⚠️ 미사용 | 레거시, 건드리지 말 것 |
@@ -42,6 +42,7 @@ v1.4 완료. 포터블 EXE 빌드 가능 상태. v1.3 릴리즈(r) 전용 출력
 **포트:** 17373
 **번역:** Gemini API (사용자 키, 모델 선택 가능, localStorage 저장)
 **이미지:** 로컬 폴더 저장 → 사용자가 kone.gg에 수동 드래그
+**로그:** `app.getPath("userData")/logs`, 실행별 파일, 최근 5개 보관
 
 ---
 
@@ -58,7 +59,7 @@ v1.4 완료. 포터블 EXE 빌드 가능 상태. v1.3 릴리즈(r) 전용 출력
 ### kone.gg 제약
 - `background-color` inline style → 다크모드 가독성 문제, 사용 금지
 - 외부 이미지 URL, base64 img → 저장 시 제거/차단
-- 게임 태그 `<details>`는 기본 닫힘, 게임 개요 `<details open="">`는 기본 펼침이며 `<div data-type="detailsContent">` 구조 유지
+- 게임 태그 `<details>`는 항상 닫힘. 작품 소개는 펼침이 기본이며 UI에서 펼침/닫힘을 선택하고 `overview_open`에 저장. `<div data-type="detailsContent">` 구조 유지
 - 태그는 VNDB 원문 링크를 항상 포함하고 번역 성공 시 한국어를 괄호로 병기
 - 퍼블리셔 언어 → JP(`ja`), EN(`en`), CN(`zh-Hans`)만 출력. RU/TW 등 나머지는 제외
 
@@ -68,6 +69,7 @@ v1.4 완료. 포터블 EXE 빌드 가능 상태. v1.3 릴리즈(r) 전용 출력
 
 ### 배포 시
 - `img_save_path`는 사용자별 localStorage에 저장해 재실행 시 복원. 소스나 배포 EXE에는 실제 경로가 포함되지 않음
+- `overview_open`은 작품 소개 시작 상태를 사용자별로 저장하며, 값이 없을 때는 펼침이 기본
 - 빌드: `npm run build`
 - 출력: `dist/VNDB-HTML-Generator.exe`
 

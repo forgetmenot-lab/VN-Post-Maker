@@ -10,10 +10,12 @@
 
 **배포 형태:** Windows 포터블 EXE (`npm run build`)
 
+**현재 버전:** v1.41
+
 **핵심 제약:**
 - 출력 대상이 kone.gg rich text 에디터. `ClipboardItem text/html` 방식으로 복사해야 붙여넣기 시 렌더링됨
 - kone.gg는 외부 이미지 URL, base64 img src 모두 저장 시 제거/차단함
-- kone.gg `<details>` 태그는 `<div data-type="detailsContent">` 구조를 유지하며, 게임 태그는 닫힘·게임 개요는 `open=""`으로 펼침
+- kone.gg `<details>` 태그는 `<div data-type="detailsContent">` 구조를 유지하며, 게임 태그는 항상 닫힘·작품 소개는 사용자 설정(기본 펼침)을 반영
 - kone.gg 다크모드에서 inline style `background-color` 사용 금지 (텍스트 가독성 문제)
 - 릴리즈(r) URL 단독 입력 시 **VN과 완전히 다른 전용 출력 폼**으로 처리됨 (v1.3) — 다중 입력에 섞인 경우는 기존 VN 집계 포맷 유지
 - VNDB Kana API에는 VN relations(관련제품) 필드가 없음 — 공식 문서 확인됨, 향후에도 이 필드 요청 들어오면 API 미지원 사실부터 짚을 것
@@ -32,6 +34,8 @@ image_routes.js     # 이미지 서버 라우트 참고용 별도 파일
 vndb_tool_image.js  # 이미지 프론트엔드 로직 참고용 별도 파일
 IMAGE_UPLOAD.md      # kone.gg 이미지 업로드 시도 기록 + 미래 구현 가이드
 ```
+
+v1.41부터 로컬 서버 상태는 `/health`로만 확인하며, 사용자별 `userData/logs` 폴더에 최근 실행 로그 5개를 보관한다. 로그에는 API 키, 번역 원문·결과, 이미지 저장 경로를 기록하지 않는다.
 
 > **주의:** `multi_mode.js`, `release_mode.js`는 둘 다 참고용. 실제 동작 코드는 `vndb_tool.html` 하단 `<script>` 인라인.
 > 다중 모드 수정 시 **vndb_tool.html 인라인 + multi_mode.js 양쪽 동시 수정** 필수.
@@ -173,13 +177,13 @@ VN 단일 파이프라인 (7단계, 변경 없음):
   플레이타임 / 연령등급(전연령 포함) / 평점
   게임태그 (VNDB 원문 링크 + 한국어 번역, 기본 닫힘 details)
 </table>
-<details open=""><summary>게임 개요(VNDB)</summary>
+<details open=""><summary>작품 소개(VNDB) — 펼치기/닫기</summary>  ← 기본값, 닫힘 선택 시 open 속성 제외
   <div data-type="detailsContent"><p>...</p></div>
 </details>
-
+<hr>  ← 별도 br 없이 kone.gg 기본 블록 간격만 사용
 📌 한패출처 : (굵게)
 🔗 링크 : (굵게)
-<hr> + 사용자 입력 여백
+<hr> + <br> 1개 (사용자 입력 여백)
 ```
 
 ### 단일 릴리즈 모드 (v1.3 신규)
@@ -191,13 +195,13 @@ VN 단일 파이프라인 (7단계, 변경 없음):
   VNDB링크(입력된 r주소) / 발매일 / 연령등급 / 평점
   게임태그 (VNDB 원문 링크 + 한국어 번역, 기본 닫힘 details)
 </table>
-<details open=""><summary>게임 개요(VNDB)</summary>
+<details open=""><summary>작품 소개(VNDB) — 펼치기/닫기</summary>  ← 기본값, 닫힘 선택 시 open 속성 제외
   <div data-type="detailsContent"><p>...</p></div>
 </details>
-
+<hr>  ← 별도 br 없이 kone.gg 기본 블록 간격만 사용
 📌 한패출처 : (굵게)
 🔗 링크 : (굵게)
-<hr> + 사용자 입력 여백
+<hr> + <br> 1개 (사용자 입력 여백)
 ```
 관련제품(Relation) 행 없음 — API 미지원으로 제외됨.
 
@@ -227,7 +231,7 @@ VN 단일 파이프라인 (7단계, 변경 없음):
 
 ---
 
-## 10. localStorage 저장 항목 (변경 없음)
+## 10. localStorage 저장 항목
 
 | 키 | 비고 |
 |----|------|
@@ -236,6 +240,7 @@ VN 단일 파이프라인 (7단계, 변경 없음):
 | `upload_mode` | 저장됨 |
 | `image_mode` | 저장됨 |
 | `img_save_path` | 사용자 PC에 저장됨. 배포 EXE에는 실제 경로가 포함되지 않음 |
+| `overview_open` | 작품 소개 시작 상태 (`1`: 펼침, `0`: 닫힘). 미설정 시 펼침 |
 
 ---
 

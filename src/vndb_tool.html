@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VNDB → HTML Generator v1.4</title>
+<title>VNDB → HTML Generator v1.41</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
   :root {
@@ -24,6 +24,8 @@
   .status-dot.ok{background:var(--success);}
   .status-dot.fail{background:var(--error);}
   .status-text{font-size:.72rem;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+  .log-folder-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 8px;border-radius:6px;font-family:'Noto Sans KR',sans-serif;font-size:.68rem;cursor:pointer;margin-left:5px;}
+  .log-folder-btn:hover{border-color:var(--accent);color:var(--text);}
 
   /* 바디 2컬럼 */
   .app-body{flex:1;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;}
@@ -110,10 +112,11 @@
 
 <!-- 헤더 -->
 <div class="app-header">
-  <h1>VNDB → HTML Generator <span>v1.4</span></h1>
+  <h1>VNDB → HTML Generator <span>v1.41</span></h1>
   <div class="server-status">
     <div class="status-dot" id="proxyDot"></div>
     <span class="status-text" id="proxyText">확인 중...</span>
+    <button class="log-folder-btn" onclick="openLogFolder()">로그 폴더</button>
   </div>
 </div>
 
@@ -175,6 +178,18 @@
       </div>
     </div>
 
+    <!-- 작품 소개 시작 상태 -->
+    <div class="toggle-wrap">
+      <div class="toggle-header">
+        <span class="toggle-label">작품 소개 시작 상태</span>
+        <span class="hint" style="margin-top:0;">붙여넣기 기본 상태</span>
+      </div>
+      <div class="segment">
+        <div class="seg-btn active" id="segOverviewOpen" onclick="setOverviewState(true)">펼침 (기본)</div>
+        <div class="seg-btn" id="segOverviewClosed" onclick="setOverviewState(false)">닫힘</div>
+      </div>
+    </div>
+
     <!-- VNDB URL -->
     <div>
       <div class="label">VNDB URL</div>
@@ -214,14 +229,18 @@
 </div>
 
 <script>
-const PROXY_VN        = "http://localhost:17373/vn";
-const PROXY_RELEASE   = "http://localhost:17373/release";
-const PROXY_TRANSLATE = "http://localhost:17373/translate";
+const LOCAL_SERVER    = "http://127.0.0.1:17373";
+const PROXY_VN        = `${LOCAL_SERVER}/vn`;
+const PROXY_RELEASE   = `${LOCAL_SERVER}/release`;
+const PROXY_TRANSLATE = `${LOCAL_SERVER}/translate`;
 
 let generatedHtml = "";
 let uploadEnabled = false;
 let imageMode     = "safe";
 let imgSavePath   = "";
+let overviewOpen  = true;
+
+const OVERVIEW_SUMMARY_HTML = '<summary><b>작품 소개(VNDB) — 펼치기/닫기</b></summary>';
 
 window.addEventListener("DOMContentLoaded", () => {
   // localStorage 복원
@@ -230,6 +249,7 @@ window.addEventListener("DOMContentLoaded", () => {
   const savedUpload = localStorage.getItem("upload_mode");
   const savedImg    = localStorage.getItem("image_mode");
   const savedPath   = localStorage.getItem("img_save_path");
+  const savedOverview = localStorage.getItem("overview_open");
 
   if (savedKey) document.getElementById("apiKeyInput").value = savedKey;
   if (savedModel) {
@@ -253,20 +273,41 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("folderPathDisplay").textContent = imgSavePath;
     document.getElementById("folderPathDisplay").style.color = "var(--text)";
   }
+  if (savedOverview === "0") {
+    overviewOpen = false;
+    document.getElementById("segOverviewOpen").classList.remove("active");
+    document.getElementById("segOverviewClosed").classList.add("active");
+  }
 
   document.getElementById("urlInput").addEventListener("keydown", e => { if (e.key === "Enter") run(); });
   checkProxy();
 });
 
-async function checkProxy() {
+async function checkProxy(attempt = 1) {
   const dot = document.getElementById("proxyDot");
   const txt = document.getElementById("proxyText");
   try {
-    const r = await fetch(PROXY_VN, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({filters:["id","=","v1"],fields:"title"}) });
-    if (!r.ok) throw new Error();
-    dot.className = "status-dot ok"; txt.textContent = "서버 연결됨";
+    const r = await fetch(`${LOCAL_SERVER}/health`, { cache: "no-store" });
+    const data = await r.json();
+    if (!r.ok || !data.ok) throw new Error("health check failed");
+    dot.className = "status-dot ok"; txt.textContent = "프로그램 서버 정상";
   } catch {
-    dot.className = "status-dot fail"; txt.textContent = "서버 연결 안 됨 — 앱을 재시작해주세요";
+    if (attempt < 3) {
+      dot.className = "status-dot";
+      txt.textContent = `서버 확인 재시도 중 (${attempt}/3)`;
+      setTimeout(() => checkProxy(attempt + 1), 1000);
+      return;
+    }
+    dot.className = "status-dot fail"; txt.textContent = "내장 서버 연결 실패 — 로그를 확인해주세요";
+  }
+}
+
+async function openLogFolder() {
+  try {
+    const r = await fetch(`${LOCAL_SERVER}/openlogs`, { method: "POST", headers: { "X-VNDB-App": "1" } });
+    if (!r.ok) throw new Error();
+  } catch {
+    document.getElementById("proxyText").textContent = "로그 폴더를 열지 못했습니다";
   }
 }
 
@@ -289,7 +330,7 @@ function toggleUpload() {
 }
 
 async function selectFolder() {
-  const r = await fetch("http://localhost:17373/selectfolder");
+  const r = await fetch(`${LOCAL_SERVER}/selectfolder`);
   const d = await r.json();
   if (d.canceled) return;
   imgSavePath = d.folderPath;
@@ -300,7 +341,7 @@ async function selectFolder() {
 
 function openSavedFolder() {
   if (!imgSavePath) return;
-  fetch("http://localhost:17373/openfolder?path=" + encodeURIComponent(imgSavePath));
+  fetch(`${LOCAL_SERVER}/openfolder?path=` + encodeURIComponent(imgSavePath));
 }
 
 function setImageMode(mode) {
@@ -308,6 +349,23 @@ function setImageMode(mode) {
   document.getElementById("segSafe").classList.toggle("active", mode === "safe");
   document.getElementById("segAdult").classList.toggle("active", mode === "adult");
   localStorage.setItem("image_mode", mode);
+}
+
+function applyOverviewState(html, isOpen = overviewOpen) {
+  const pattern = /<details(?: open="")?><summary><b>작품 소개\(VNDB\) — 펼치기\/닫기<\/b><\/summary>/g;
+  return String(html || "").replace(pattern, `<details${isOpen ? ' open=""' : ''}>${OVERVIEW_SUMMARY_HTML}`);
+}
+
+function setOverviewState(isOpen) {
+  overviewOpen = Boolean(isOpen);
+  document.getElementById("segOverviewOpen").classList.toggle("active", overviewOpen);
+  document.getElementById("segOverviewClosed").classList.toggle("active", !overviewOpen);
+  localStorage.setItem("overview_open", overviewOpen ? "1" : "0");
+
+  if (generatedHtml) {
+    generatedHtml = applyOverviewState(generatedHtml, overviewOpen);
+    document.getElementById("codeBox").textContent = generatedHtml;
+  }
 }
 
 function log(msg, state = "") {
@@ -431,7 +489,7 @@ function buildHtml(url, originalTitle, developer, publisher, alias, rating, vote
   const playStr   = formatPlayTime(length, lengthMinutes);
   const pubFmt    = publisher.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>`<p>${s}</p>`).join("\n");
   const topSpacing = "<p><br></p>";
-  const footer = `<p><br></p>\n<br>\n<b>📌 한패출처 :</b>\n<br>\n<br>\n<b>🔗 링크 :</b>\n<hr>\n<p><br></p>\n<br>`;
+  const footer = `<hr>\n<b>📌 한패출처 :</b>\n<br>\n<br>\n<b>🔗 링크 :</b>\n<hr>\n<br>`;
   const th = 'style="width:100px;"';
   const tagRow = `<tr><td ${th}><b>게임 태그</b></td><td><details><summary>스포 주의 (클릭하여 펼치기)</summary><div data-type="detailsContent">${tagHtml}</div></details></td></tr>`;
 
@@ -447,7 +505,7 @@ function buildHtml(url, originalTitle, developer, publisher, alias, rating, vote
 <tr><td ${th}><b>평점</b></td><td>${ratingStr} (${voteStr})</td></tr>
 ${tagRow}
 </table>
-<details open=""><summary><b>게임 개요(VNDB)</b></summary><div data-type="detailsContent">
+<details${overviewOpen ? ' open=""' : ''}>${OVERVIEW_SUMMARY_HTML}<div data-type="detailsContent">
 ${descHtml}
 </div></details>
 ${footer}`;
@@ -475,7 +533,7 @@ const LANG_CODE = {
 };
 
 async function urlToBase64(url) {
-  const r = await fetch(`http://localhost:17373/imgproxy?url=${encodeURIComponent(url)}`);
+  const r = await fetch(`${LOCAL_SERVER}/imgproxy?url=${encodeURIComponent(url)}`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const d = await r.json();
   if (d.error) throw new Error(d.error);
@@ -656,7 +714,7 @@ async function run() {
       const ext = imgUrl.split(".").pop().split("?")[0] || "jpg";
       const filename = `${vnId}_${String(i+1).padStart(2,"0")}.${ext}`;
       try {
-        const r = await fetch("http://localhost:17373/saveimg", {
+        const r = await fetch(`${LOCAL_SERVER}/saveimg`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: imgUrl, folderPath: imgSavePath, filename })
@@ -919,7 +977,7 @@ async function runMulti(resolvedTokens, apiKey) {
   }
 
   // 게임 사이: <hr>, 마지막 뒤: 🔗 링크 : + 사용자 작성 영역
-  const html = tables.join("\n<hr>\n") + "\n\n<b>🔗 링크 :</b>\n<hr>\n<p><br></p>\n<br>";
+  const html = tables.join("\n<hr>\n") + "\n\n<b>🔗 링크 :</b>\n<hr>\n<br>";
   log(`다중 생성 완료 ✓ (${tables.length}개)`, "ok");
   return html;
 }
@@ -1044,17 +1102,15 @@ function buildReleaseHtml(rId, release, developer, ageRatingStr, tagHtml, descHt
 <tr><td ${th}><b>평점</b></td><td>${ratingStr} (${voteStr})</td></tr>
 ${tagRow}
 </table>
-<details open=""><summary><b>게임 개요(VNDB)</b></summary><div data-type="detailsContent">
+<details${overviewOpen ? ' open=""' : ''}>${OVERVIEW_SUMMARY_HTML}<div data-type="detailsContent">
 ${descHtml}
 </div></details>
-<p><br></p>
-<br>
+<hr>
 <b>📌 한패출처 :</b>
 <br>
 <br>
 <b>🔗 링크 :</b>
 <hr>
-<p><br></p>
 <br>`;
 }
 

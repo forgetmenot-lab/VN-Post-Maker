@@ -135,17 +135,15 @@ function buildReleaseHtml(rId, release, developer, ageRatingStr, tagHtml, descHt
 <tr><td ${th}><b>평점</b></td><td>${ratingStr} (${voteStr})</td></tr>
 ${tagRow}
 </table>
-<details open=""><summary><b>게임 개요(VNDB)</b></summary><div data-type="detailsContent">
+<details${overviewOpen ? ' open=""' : ''}>${OVERVIEW_SUMMARY_HTML}<div data-type="detailsContent">
 ${descHtml}
 </div></details>
-<p><br></p>
-<br>
+<hr>
 <b>📌 한패출처 :</b>
 <br>
 <br>
 <b>🔗 링크 :</b>
 <hr>
-<p><br></p>
 <br>`;
 }
 

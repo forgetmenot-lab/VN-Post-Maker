@@ -158,7 +158,7 @@ async function runMulti(resolvedTokens, apiKey) {
   }
 
   // 게임 사이: <hr>, 마지막 뒤: 🔗 링크 : + 사용자 작성 영역
-  const html = tables.join("\n<hr>\n") + "\n\n<b>🔗 링크 :</b>\n<hr>\n<p><br></p>\n<br>";
+  const html = tables.join("\n<hr>\n") + "\n\n<b>🔗 링크 :</b>\n<hr>\n<br>";
   log(`다중 생성 완료 ✓ (${tables.length}개)`, "ok");
   return html;
 }

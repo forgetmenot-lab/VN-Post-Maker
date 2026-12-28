@@ -1,8 +1,10 @@
 const { app, BrowserWindow, shell, screen, dialog } = require("electron");
 const path   = require("path");
 const fs     = require("fs");
+const os     = require("os");
 
 let serverStarted = false;
+let sessionLogPath = "";
 const PORT = 17373;
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const ALLOWED_GEMINI_MODELS = new Set([
@@ -11,6 +13,60 @@ const ALLOWED_GEMINI_MODELS = new Set([
   "gemini-3.1-flash-lite",
   "gemini-3.1-pro-preview"
 ]);
+
+function sanitizeLogText(value) {
+  return String(value ?? "")
+    .replace(/([?&]key=)[^&\s]+/gi, "$1[REDACTED]")
+    .replace(/AIza[\w-]+/g, "[REDACTED_API_KEY]")
+    .replace(/[A-Za-z]:\\[^\r\n]*/g, "[LOCAL_PATH]");
+}
+
+function errorForLog(error) {
+  return {
+    name: sanitizeLogText(error?.name || "Error"),
+    code: sanitizeLogText(error?.code || ""),
+    message: sanitizeLogText(error?.message || error),
+    stack: sanitizeLogText(error?.stack || "")
+  };
+}
+
+function getLogDir() {
+  return path.join(app.getPath("userData"), "logs");
+}
+
+function initializeLogging() {
+  if (sessionLogPath) return sessionLogPath;
+  const logDir = getLogDir();
+  fs.mkdirSync(logDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  sessionLogPath = path.join(logDir, `vndb-html-generator-${stamp}.log`);
+  fs.writeFileSync(sessionLogPath, "", { flag: "a" });
+
+  const oldLogs = fs.readdirSync(logDir)
+    .filter(name => /^vndb-html-generator-.*\.log$/i.test(name))
+    .map(name => ({ name, mtime: fs.statSync(path.join(logDir, name)).mtimeMs }))
+    .sort((a, b) => b.mtime - a.mtime)
+    .slice(5);
+  for (const entry of oldLogs) {
+    try { fs.unlinkSync(path.join(logDir, entry.name)); } catch {}
+  }
+  return sessionLogPath;
+}
+
+function writeLog(level, event, details = {}) {
+  try {
+    const logPath = initializeLogging();
+    const line = JSON.stringify({
+      time: new Date().toISOString(),
+      level,
+      event,
+      ...details
+    });
+    fs.appendFileSync(logPath, line + os.EOL, "utf-8");
+  } catch (error) {
+    console.error("[logger]", error?.message || error);
+  }
+}
 
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -81,29 +137,45 @@ function startServer() {
   const fetch    = (...a) => import("node-fetch").then(({ default: f }) => f(...a));
 
   const expressApp = express();
-  expressApp.use(cors());
+  expressApp.use(cors({ origin: `http://127.0.0.1:${PORT}` }));
   expressApp.use(express.json());
+
+  expressApp.get("/health", (req, res) => {
+    res.json({ ok: true, version: app.getVersion() });
+  });
 
   expressApp.get("/", (req, res) => {
     res.sendFile(path.join(__dirname, "vndb_tool.html"));
   });
 
-  expressApp.post("/vn", async (req, res) => {
+  async function proxyVndb(endpoint, body, res) {
+    const startedAt = Date.now();
     try {
-      const r = await fetch("https://api.vndb.org/kana/vn", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req.body)
+      const r = await fetch(`https://api.vndb.org/kana/${endpoint}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
       });
-      res.json(await r.json());
-    } catch (e) { res.status(500).json({ error: e.message }); }
+      const data = await r.json();
+      if (!r.ok) {
+        writeLog("WARN", "vndb_http_error", { endpoint, status: r.status, durationMs: Date.now() - startedAt });
+        return res.status(r.status).json(data);
+      }
+      return res.json(data);
+    } catch (error) {
+      writeLog("ERROR", "vndb_request_failed", {
+        endpoint,
+        durationMs: Date.now() - startedAt,
+        error: errorForLog(error)
+      });
+      return res.status(502).json({ error: "VNDB_UNAVAILABLE", message: "VNDB API connection failed" });
+    }
+  }
+
+  expressApp.post("/vn", async (req, res) => {
+    return proxyVndb("vn", req.body, res);
   });
 
   expressApp.post("/release", async (req, res) => {
-    try {
-      const r = await fetch("https://api.vndb.org/kana/release", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req.body)
-      });
-      res.json(await r.json());
-    } catch (e) { res.status(500).json({ error: e.message }); }
+    return proxyVndb("release", req.body, res);
   });
 
   expressApp.post("/translate", async (req, res) => {
@@ -138,6 +210,7 @@ function startServer() {
           const blockReason = getGeminiBlockReason(data);
 
           if (blockReason) {
+            writeLog("WARN", "gemini_content_blocked", { model: candidateModel, mode, reason: blockReason });
             return res.json({ error: "CONTENT_BLOCKED", reason: blockReason, translated: "" });
           }
 
@@ -160,6 +233,13 @@ function startServer() {
             else if (r.status === 429 || apiStatus === "RESOURCE_EXHAUSTED") error = "QUOTA_EXCEEDED";
             else if ([500, 502, 503, 504].includes(r.status)) error = "SERVICE_UNAVAILABLE";
             lastFailure = { status: r.status, error, message: apiMessage };
+            writeLog("WARN", "gemini_http_error", {
+              model: candidateModel,
+              mode,
+              attempt,
+              status: r.status,
+              error
+            });
 
             if (["API_KEY_INVALID"].includes(error)) {
               return res.status(r.status).json(lastFailure);
@@ -171,6 +251,12 @@ function startServer() {
           }
         } catch (e) {
           lastFailure = { status: 503, error: "SERVICE_UNAVAILABLE", message: e.message };
+          writeLog("ERROR", "gemini_request_failed", {
+            model: candidateModel,
+            mode,
+            attempt,
+            error: errorForLog(e)
+          });
         }
 
         if (attempt < 2 && lastFailure.error !== "MODEL_UNAVAILABLE") await wait(1200);
@@ -178,6 +264,12 @@ function startServer() {
       }
     }
 
+    writeLog("ERROR", "gemini_request_exhausted", {
+      model: selectedModel,
+      mode,
+      status: lastFailure.status,
+      error: lastFailure.error
+    });
     return res.status(lastFailure.status).json(lastFailure);
   });
 
@@ -193,6 +285,7 @@ function startServer() {
       res.json({ dataUrl: `data:${mime};base64,${base64}` });
     } catch (e) {
       console.error("[imgproxy]", e.message);
+      writeLog("ERROR", "image_proxy_failed", { error: errorForLog(e) });
       res.status(500).json({ error: e.message });
     }
   });
@@ -217,8 +310,19 @@ function startServer() {
       res.json({ ok: true, filePath });
     } catch (e) {
       console.error("[saveimg]", e.message);
+      writeLog("ERROR", "image_save_failed", { error: errorForLog(e) });
       res.status(500).json({ error: e.message });
     }
+  });
+
+  expressApp.post("/openlogs", async (req, res) => {
+    if (req.headers["x-vndb-app"] !== "1") return res.status(403).json({ error: "FORBIDDEN" });
+    const errorMessage = await shell.openPath(getLogDir());
+    if (errorMessage) {
+      writeLog("ERROR", "open_log_folder_failed", { message: sanitizeLogText(errorMessage) });
+      return res.status(500).json({ error: "LOG_FOLDER_OPEN_FAILED" });
+    }
+    res.json({ ok: true });
   });
 
   // 폴더 열기
@@ -233,9 +337,13 @@ function startServer() {
     const server = expressApp.listen(PORT, "127.0.0.1", () => {
       serverStarted = true;
       console.log(`Server running on 127.0.0.1:${PORT}`);
+      writeLog("INFO", "local_server_started", { host: "127.0.0.1", port: PORT });
       resolve();
     });
-    server.once("error", reject);
+    server.once("error", error => {
+      writeLog("ERROR", "local_server_start_failed", { port: PORT, error: errorForLog(error) });
+      reject(error);
+    });
   });
 }
 
@@ -254,8 +362,23 @@ function createWindow() {
     webPreferences: { nodeIntegration: false, contextIsolation: true }
   });
 
-  win.loadURL(`http://localhost:${PORT}/`);
+  win.loadURL(`http://127.0.0.1:${PORT}/`);
   win.setMenuBarVisibility(false);
+
+  win.webContents.on("did-fail-load", (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame) return;
+    writeLog("ERROR", "renderer_load_failed", {
+      errorCode,
+      errorDescription: sanitizeLogText(errorDescription),
+      url: validatedURL?.startsWith("http://127.0.0.1") ? "local_app" : "external"
+    });
+  });
+  win.webContents.on("render-process-gone", (event, details) => {
+    writeLog("ERROR", "renderer_process_gone", {
+      reason: details.reason,
+      exitCode: details.exitCode
+    });
+  });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
@@ -281,16 +404,33 @@ if (!hasSingleInstanceLock) {
 
   app.whenReady().then(async () => {
     try {
+      initializeLogging();
+      writeLog("INFO", "app_started", {
+        version: app.getVersion(),
+        platform: process.platform,
+        arch: process.arch,
+        osRelease: os.release()
+      });
+      process.on("uncaughtException", error => {
+        writeLog("FATAL", "uncaught_exception", { error: errorForLog(error) });
+        dialog.showErrorBox("VNDB HTML Generator 오류", "예기치 않은 오류가 발생했습니다. 로그 폴더의 최신 파일을 확인해주세요.");
+        app.quit();
+      });
+      process.on("unhandledRejection", reason => {
+        writeLog("ERROR", "unhandled_rejection", { error: errorForLog(reason) });
+      });
       await startServer();
       createWindow();
     } catch (e) {
+      writeLog("FATAL", "app_start_failed", { error: errorForLog(e) });
       const message = e?.code === "EADDRINUSE"
-        ? `로컬 포트 ${PORT}이 이미 사용 중입니다. 실행 중인 VNDB HTML Generator를 확인하거나 해당 포트를 사용하는 프로그램을 종료해주세요.`
-        : `로컬 서버를 시작하지 못했습니다.\n\n${e?.message || e}`;
+        ? `로컬 포트 ${PORT}이 이미 사용 중입니다. 실행 중인 VNDB HTML Generator를 확인하거나 해당 포트를 사용하는 프로그램을 종료해주세요.\n\n로그 폴더: ${getLogDir()}`
+        : `로컬 서버를 시작하지 못했습니다.\n\n${e?.message || e}\n\n로그 폴더: ${getLogDir()}`;
       dialog.showErrorBox("VNDB HTML Generator 실행 오류", message);
       app.quit();
     }
   });
 
+  app.on("before-quit", () => writeLog("INFO", "app_stopping"));
   app.on("window-all-closed", () => app.quit());
 }
