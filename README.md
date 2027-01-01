@@ -2,13 +2,21 @@
 
 VNDB 주소를 입력하고 **생성**을 누르면 kone.gg에 붙여넣을 HTML을 클립보드에 복사합니다. VNDB와 에로스케이프 중에서 출력 모드를 선택할 수 있습니다.
 
-**[Windows x64용 VN Post Maker v1.5 다운로드](https://github.com/forgetmenot-lab/VN-Post-Maker/releases/download/v1.5/VN-Post-Maker-v1.5.exe)** · [릴리스 정보](https://github.com/forgetmenot-lab/VN-Post-Maker/releases/tag/v1.5)
+**[Windows x64용 VN Post Maker v1.51 다운로드](https://github.com/forgetmenot-lab/VN-Post-Maker/releases/download/v1.51/VN-Post-Maker-v1.51.exe)** · [릴리스 정보](https://github.com/forgetmenot-lab/VN-Post-Maker/releases/tag/v1.51)
 
 다운로드한 EXE는 설치 없이 실행할 수 있습니다. 기존 VNDB HTML Generator 사용자는 이전 앱을 종료한 후 새 EXE를 실행하세요. 기존 사용자 설정을 불러옵니다.
 
-## v1.5 주요 기능
+## v1.51 변경사항
 
-- **VNDB** 모드는 작품과 릴리즈 주소를 하나씩 또는 쉼표로 구분해 처리합니다. 일본어 제목 아래에는 VNDB에 영어 제목이 따로 등록된 경우에만 영어를 표시합니다.
+- 두 모드에서 일본어 원제 아래에 VNDB의 로마자 표기를 우선 표시합니다. 로마자 표기가 없으면 등록된 영어 제목을 사용합니다.
+- 에로스케이프 표의 브랜드 아래에 VNDB 작품 주소와 링크를 추가했습니다. VNDB 개발사와 일치하는 브랜드는 영문명과 일본어 원문을 함께 표시합니다. 동일한 제목이나 브랜드명은 한 번만 표시합니다.
+- 작품 소개 번역 중 링크 검사에 실패하면 진행 로그에 이유를 표시하고 표식 없이 한 번 더 번역합니다. 성공하면 원래 링크를 소개 끝에 붙이고, 실패하면 원문과 링크를 유지합니다.
+
+## 주요 기능
+
+- **VNDB** 모드는 작품과 릴리즈 주소를 하나씩 또는 쉼표로 구분해 처리합니다.
+- 두 모드 모두 일본어 제목 아래에 VNDB의 로마자 표기를 우선 표시합니다. 예를 들어 `金色ラブリッチェ` 아래에 `Kin'iro Loveriche`가 나옵니다. 로마자 표기가 없으면 등록된 영어 제목을 사용합니다.
+- **에로스케이프** 브랜드는 VNDB 개발사와 이름이 일치하면 `Madosoft (まどそふと)`처럼 표시합니다. 제목이나 브랜드의 두 표기가 같으면 한 번만 표시합니다.
 - **에로스케이프** 모드는 단일 작품이나 릴리즈의 통계와 VNDB 소개를 합칩니다. 릴리즈에 연결된 작품이 여러 개면 목록에서 선택합니다.
 - 작품 소개가 비어 있으면 소개 영역을 생략합니다. 번역이 실패해도 원문의 출처 링크를 유지합니다. 소개의 펼침 상태를 바꾸면 화면과 다음 복사, TXT 저장에 반영됩니다.
 - 기본 번역 모델은 v1.41과 같은 `gemini-3.5-flash-lite`입니다. `gemini-3.8-flash`도 선택할 수 있습니다. 저장한 모델을 우선하며, 계정 목록에서 확인되지 않은 기본 모델과 3.8에는 **목록 미확인**이 표시됩니다. 모델별 접근 권한과 사용 한도는 계정에 따라 달라집니다.
@@ -64,7 +72,7 @@ Gemini 키가 있으면 먼저 리뷰를 번역합니다. 키가 없거나 번�
 cd src
 npm ci
 npm start          # 개발 실행
-npm run build -- --publish never  # dist/VN-Post-Maker-v1.5.exe
+npm run build -- --publish never  # dist/VN-Post-Maker-v1.51.exe
 ```
 
 ---

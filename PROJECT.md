@@ -10,7 +10,7 @@
 
 **배포 형태:** Windows x64 포터블 EXE (Node.js 22.12 이상, `npm run build -- --publish never`)
 
-**공개 버전 v1.5** · 제품 버전 1.5.0
+**공개 버전 v1.51** · 제품 버전 1.51.0
 
 **핵심 제약:**
 - 출력 대상이 kone.gg rich text 에디터. `ClipboardItem text/html` 방식으로 복사해야 붙여넣기 시 렌더링됨
@@ -91,7 +91,7 @@ vndb_tool.html (UI)
 | `fetchVndb(vnId)` | VN 데이터 조회 |
 | `fetchPublishers(vnId)` | 퍼블리셔 조회 → JP/EN/CN만 언어별 집계하고 실제 존재하는 항목만 출력 |
 | `fetchAgeRating(vnId)` | 연령등급 조회 (VN의 ja 릴리즈 집계). null/0 → 전연령 |
-| `translateWithGemini(text, apiKey, mode)` | Gemini 번역. mode: desc/alias/tags |
+| `translateWithGemini(text, apiKey, mode)` | Gemini 번역. 소개는 desc, 링크 검사 실패 시 descPlain으로 재번역. 별칭은 alias, 태그는 tags, 리뷰는 review |
 | `copyAsRichText(html)` | ClipboardItem text/html 방식 복사 |
 | `buildImagePool(vnData)` | 이미지 URL 풀 생성 (safe/adult) |
 
@@ -144,12 +144,12 @@ https://vndb.org/v1, vn2, r456
 ## 7. run() 실행 흐름
 
 - 생성이나 복사가 끝날 때까지 설정을 잠그고 모드를 바꾸면 이전 결과를 비웁니다.
-- VNDB는 `runSingle`, `runRelease`, `runMulti`로 분기합니다. 릴리즈의 타이틀 행을 유지하고 원제 행은 VN별 `titles.lang`을 기준으로 생성합니다.
+- VNDB는 `runSingle`, `runRelease`, `runMulti`로 분기합니다. 릴리즈의 타이틀 행을 유지합니다. 두 모드에서 원제의 `titles.latin`을 우선 사용하고 로마자 표기가 없으면 영어 제목을 사용합니다.
 - 에로스케이프는 주소 하나만 받습니다. `r`에 연결된 작품이 여러 개면 선택한 뒤 `runEgs`에서 `/egs`를 호출합니다.
 - 에로스케이프는 메모리 전용 세션에서 공식 양식과 전송 주소를 확인한 뒤 UTF-8 POST의 `sql` 필드로 고정 조회문을 보냅니다. 임의 SQL이나 조회 URL은 받지 않습니다. 보안 확인이 표시되면 창을 열고 사용자 입력을 기다립니다. 접근이 제한되면 공식 화면에서 복사한 표를 가져오는 옵션을 제공합니다.
 - 조회 대기 시간은 페이지당 22초, 보안 확인은 120초입니다. 한 번에 한 작품만 조회하며 결과 표는 256 KiB로 제한합니다. 캐시는 조회문별 최대 15분, 최대 32개입니다.
 - `gamelist.vndb` 일치가 없을 때만 일본어 제목으로 검색합니다. 후보를 브랜드와 발매일로 비교하고 선택을 기억합니다. 작품 통계와 본문이 있는 공개 리뷰의 점수는 독립적으로 집계합니다.
-- 작품명은 에로스케이프 상세 페이지에 연결합니다. 브랜드 링크는 유지하며 작품 공식 사이트는 수집하지 않습니다.
+- 작품명은 에로스케이프 상세 페이지에 연결합니다. 브랜드는 VNDB 개발사의 `name` 또는 `original`과 일치하는 경우 영문명과 원문을 병기하고 기존 링크를 유지합니다.
 - `povgroups_toukei`의 등록 수를 POV별로 합산하고, 내림차순으로 최대 5개를 표시합니다. 동률은 ID순입니다. 작품별로 한 열에 모아 리뷰 조인으로 인한 중복을 막습니다.
 - 공개 리뷰 중 점수와 본문이 있는 글을 선정합니다. 양 끝 점수의 글을 제외해도 4건 이상 남으면 그중 높은 점수 2건과 낮은 점수 2건을 고릅니다. 그 외에는 전체 후보에서 최대 4건을 고릅니다. 동점은 장문, 최신 작성일, ID 순입니다. 본문과 POV 이름은 UTF-8 16진수로 전달 후 복원하고 HTML을 이스케이프합니다. 작품 ID와 작성자 ID로 평가 링크를 만들어 순번과 점수에만 적용합니다.
 - 리뷰는 Gemini를 우선합니다. 키가 없거나 일반 오류가 발생하면 MyMemory 설정에 따라 `/review/mymemory`로 한 건씩 전송합니다. 500바이트 단위로 번역하며 중간에 실패하면 해당 글 전체를 원문으로 표시합니다. 안전 정책 차단 시에도 원문을 사용합니다.

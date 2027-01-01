@@ -15,9 +15,9 @@ for (const [name, code] of [['main.js', main], ['multi_mode.js', multiRef], ['re
   new vm.Script(code, { filename: name });
 }
 
-assert.equal(pkg.version, '1.5.0');
+assert.equal(pkg.version, '1.51.0');
 assert.equal(pkg.build.productName, 'VN Post Maker');
-assert.equal(pkg.build.portable.artifactName, 'VN-Post-Maker-v1.5.exe');
+assert.equal(pkg.build.portable.artifactName, 'VN-Post-Maker-v1.51.exe');
 assert.ok(main.indexOf('app.setPath("userData", previousProfile)') < main.indexOf('app.requestSingleInstanceLock()'));
 assert.ok(main.includes('app.setPath("userData", previousProfile)'));
 const lock = JSON.parse(fs.readFileSync(path.join(src, 'package-lock.json'), 'utf8'));
@@ -30,7 +30,8 @@ assert.ok(main.includes('gemini_request_failed'));
 assert.ok(main.includes('path.join(app.getPath("userData"), "logs")'));
 assert.ok(main.includes('REDACTED_API_KEY'));
 assert.ok(main.includes('입력 순서와 줄 수를 반드시 유지한다'));
-assert.ok(html.includes('VN Post Maker v1.5'));
+assert.ok(html.includes('VN Post Maker v1.51</title>'));
+assert.ok(html.includes('VN Post Maker <span>v1.51</span>'));
 assert.ok(html.includes('`${LOCAL_SERVER}/health`'));
 assert.ok(html.includes('openLogFolder()'));
 assert.ok(html.includes('서버 확인 재시도 중'));
@@ -148,7 +149,7 @@ for (const refCode of [multiRef, releaseRef]) {
   }
 }
 
-console.log('PASS: v1.5 syntax, versions, local health check, diagnostics, reference parity and HTML output.');
+console.log('PASS: v1.51 syntax, versions, local health check, diagnostics, reference parity and HTML output.');
 
 const { parseTable, buildQuery, registerEgs } = require('./src/erogamescape');
 const sample = { vnId: 'v12288', title: 'ナマイキデレーション', reviews: true };
@@ -160,8 +161,9 @@ const high = [...values, '1770005', '6915', '95', hex('短い感想 <img> & 次'
 const low = [...values, '1319379', 'reader&name', '30', hex("一行目\n二行目"), 'ok'];
 const tsv = (...rows) => rows.map(row => row.join('\t')).join('\r\n');
 const sampleTable = tsv(header, high, low);
-const vnExample = {id: sample.vnId, olang:'ja', title:'Namaiki Delation', titles:[{lang:'ja',main:true,title:sample.title,latin:'Namaiki Delation'}], released:values[6], developers:[{original:values[4]}]};
+const vnExample = {id: sample.vnId, olang:'ja', title:'Namaiki Delation', titles:[{lang:'ja',main:true,title:sample.title,latin:'Namaiki Delation'}], released:values[6], developers:[{name:'Madosoft',original:values[4]}]};
 const englishExample = {...vnExample,titles:[...vnExample.titles,{lang:'en',title:'Example & <English>',official:true}]};
+const englishOnlyFallback = {...englishExample,title:sample.title,titles:[{lang:'ja',title:sample.title},englishExample.titles[1]]};
 const sourceUrl = 'http://omochikaeri.wordpress.com/2013/07/19/july-2013-eroge-releases/';
 const source = `[From [url=${sourceUrl}]Hau~ Omochikaeri![/url]]`;
 const footer = '<hr>\n<b>📌 한패출처 :</b>\n<br>\n<br>\n<b>🔗 링크 :</b>\n<hr>\n<br>';
@@ -218,11 +220,23 @@ for(const bad of ['-1:aa','1:aa','1:61,1:62','1:61,2:62,3:63,4:64,5:65,6:66'])
 const zero = parsed(tsv(header, high,[...values,'44','reader','0',hex('原文'),'ok']))[0];
 assert.equal(zero.reviews[1].score,0);
 assert.ok(ctx.reviewHtml(zero).includes("두 번째 리뷰 (0점)"));
-assert.deepEqual([...ctx.titleLines(vnExample)], [sample.title]);
-assert.deepEqual([...ctx.titleLines(englishExample)],[sample.title,'Example & <English>']);
+assert.deepEqual([...ctx.titleLines(vnExample)], [sample.title,'Namaiki Delation']);
+assert.deepEqual([...ctx.titleLines({...vnExample,titles:[],alttitle:sample.title})], [sample.title,'Namaiki Delation']);
+assert.deepEqual([...ctx.titleLines({titles:[{lang:'ja',title:'ＳＡＧＡ'},{lang:'en',title:'Saga'}]})],['ＳＡＧＡ']);
+assert.equal(ctx.egsBrandName({developers:[{name:'Other'},{name:'AKABEiSOFT2',original:'あかべぇそふとつぅ'}]},'あかべぇそふとつぅ'),'AKABEiSOFT2 (あかべぇそふとつぅ)');
+assert.equal(ctx.egsBrandName({developers:[{name:'SAGA PLANETS',original:null}]},'SAGA PLANETS'),'SAGA PLANETS');
+assert.equal(ctx.egsBrandName({developers:[{name:'SAGA PLANETS',original:'Saga Planets'}]},'SAGA PLANETS'),'SAGA PLANETS');
+assert.equal(ctx.egsBrandName(vnExample,'別のブランド'),'別のブランド');
+assert.equal(ctx.egsBrandName(vnExample,'Madosoft'),'Madosoft (まどそふと)');
+assert.ok(ctx.buildEgsHtml(vnExample,game,'').includes('ナマイキデレーション</a><br>Namaiki Delation'));
+assert.deepEqual([...ctx.titleLines(englishExample)],[sample.title,'Namaiki Delation']);
+assert.deepEqual([...ctx.titleLines(englishOnlyFallback)],[sample.title,'Example & <English>']);
 assert.deepEqual([...ctx.titleLines({olang:'zh',titles:[{lang:'zh',title:'原名'},{lang:'en',title:'En'}]})],['原名','En']);
 assert.deepEqual([...ctx.titleLines({titles:[{lang:'ja',title:'YES'},{lang:'en',title:'Yes'}]})],['YES']);
-const full = ctx.buildEgsHtml(englishExample,{...game,shoukai:'https://madosoft.net/namaiki/'},'<p>Introduction</p>');
+const full = ctx.buildEgsHtml(englishOnlyFallback,{...game,shoukai:'https://madosoft.net/namaiki/'},'<p>Introduction</p>');
+const vnRow = '<tr><td style="width:150px;"><b>VNDB</b></td><td><a href="https://vndb.org/v12288">https://vndb.org/v12288</a></td></tr>';
+assert.ok(full.includes('Madosoft (まどそふと)</a></td></tr>\n'+vnRow+'\n<tr><td style="width:150px;"><b>발매일</b>'));
+assert.ok(ctx.buildEgsHtml(vnExample,{...game,brandname:'',vndb:''},'').includes(vnRow));
 assert.doesNotMatch(full,/공식 사이트|madosoft\.net\/namaiki|원문 보기/);
 for(const piece of ['game.php?game=18830','ナマイキデレーション</a><br>Example &amp; &lt;English&gt;', 'https://madosoft.net/', 'まどそふと','2013년 7월 26일','PC','성인 게임 여부','67점 / 66점','253건 / 11','100점 / 20점','15시간','1시간','povlist.php?pov_id=57','1시간</td></tr>\n<tr><td style="width:150px;"><b>게임 태그</b></td><td><details><summary>스포일러 주의','期待はずれ','<details><summary><b>에로스케이프 유저 리뷰','</details>\n'+footer]) assert.ok(full.includes(piece),piece);
 assert.ok(full.includes('<b>재미가 붙은 시점</b>'));
@@ -245,9 +259,9 @@ assert.ok(!ctx.buildEgsHtml(vnExample,{...noReview,median:'',average2:'',count2:
 assert.match(ctx.buildEgsHtml(vnExample,{...noReview,count2:'0'},''),/>0건</);
 assert.doesNotMatch(ctx.buildEgsHtml(vnExample,{...noReview,model:'',shoukai:'file:///secret',brand_url:'javascript:x'},''),/file:|javascript:|플랫폼|Windows/);
 assert.doesNotMatch(ctx.buildReleaseHtml('r1',release,'<dev>','18+',tagHtml,''),/작품 소개|설명 없음|<dev>/);
-assert.ok(ctx.buildReleaseHtml('r1',{...release,vns:[englishExample]},'Dev','18+',tagHtml,'').includes('ナマイキデレーション<br>Example &amp; &lt;English&gt;'));
+assert.ok(ctx.buildReleaseHtml('r1',{...release,vns:[englishExample]},'Dev','18+',tagHtml,'').includes('ナマイキデレーション<br>Namaiki Delation'));
 const multiTable=ctx.buildMultiGameTable('v1',englishExample,tagHtml,'https://vndb.org/v1');
-assert.ok(multiTable.includes('ナマイキデレーション<br>Example &amp; &lt;English&gt;'));
+assert.ok(multiTable.includes('ナマイキデレーション<br>Namaiki Delation'));
 assert.ok(multiTable.includes('<b>한패출처</b>'));
 assert.ok(!multiTable.includes('📌'));
 assert.equal(ctx.extractId('notvndb.org/v1'),null);
@@ -322,10 +336,45 @@ async function verifyFlows() {
   assert.equal((multi.match(/<a /g)||[]).length,2);
   const invalid = await ctx.descriptionHtml('[url=javascript:alert(1)]<tag>[/url] [url=file:///x]X[/url]', '');
   assert.equal(invalid,'<p>&lt;tag&gt; X</p>');
-  for(const broken of ['broken','⟦L8⟧text⟦/L8⟧','⟦L0⟧ ⟦/L0⟧','⟦L0⟧A⟦/L0⟧⟦L0⟧B⟦/L0⟧']) {
-    ctx.translateWithGemini=async()=>broken;
-    assert.equal(await ctx.descriptionHtml(source,'test'),original);
+  const failures = [
+    ['broken','링크 누락'], ['⟦L8⟧text⟦/L8⟧','잘못된 링크 번호'],
+    ['⟦L0⟧ ⟦/L0⟧','링크 문구 비어 있음'], ['⟦L0⟧A⟦/L0⟧⟦L0⟧B⟦/L0⟧','링크 중복'],
+    ['⟦L0⟧A⟦/L1⟧','시작·끝 번호 불일치'], ['⟦L0⟧A\nB⟦/L0⟧','링크 문구 내 줄바꿈'],
+    ['⟦L0⟧A','끝 표식 누락'], ['A⟦/L0⟧','시작 표식 누락'],
+    ['⟦X0⟧A','링크 표식 형식 변경'], ['[url]A[/url]','URL 태그 잔존']
+  ];
+  const logMessages = [];
+  const originalLog = ctx.log;
+  ctx.log = message => logMessages.push(message);
+  for (const [broken, reason] of failures) {
+    const requests = [];
+    ctx.translateWithGemini = async (text, key, mode) => {
+      requests.push([text, mode]);
+      return mode === 'desc' ? broken : '한국어 <소개>';
+    };
+    const recovered = await ctx.descriptionHtml(source,'test');
+    assert.deepEqual(requests, [[ctx.parseDescription(source).source,'desc'],['[From Hau~ Omochikaeri!]','descPlain']]);
+    assert.ok(logMessages.at(-2).includes(reason));
+    assert.equal(recovered,`<p>한국어 &lt;소개&gt;</p>\n<p><a href="${sourceUrl}">Hau~ Omochikaeri!</a></p>`);
   }
+  const two = source+' [url=https://example.org/?a=1&b=2]B & C[/url]';
+  ctx.translateWithGemini = async (text, key, mode) => mode === 'desc'
+    ? '⟦L1⟧B⟦/L1⟧ ⟦L0⟧A⟦/L0⟧' : '본문';
+  const restored = await ctx.descriptionHtml(two,'test');
+  assert.ok(logMessages.at(-2).includes('링크 순서 변경'));
+  assert.ok(restored.endsWith('Hau~ Omochikaeri!</a><br><a href="https://example.org/?a=1&amp;b=2">B &amp; C</a></p>'));
+  for (const failure of ['CONTENT_BLOCKED','offline','⟦L0⟧']) {
+    let attempts=0;
+    ctx.translateWithGemini = async () => {
+      if (++attempts === 1) return 'broken';
+      if (failure === '⟦L0⟧') return failure;
+      throw new Error(failure);
+    };
+    assert.equal(await ctx.descriptionHtml(source,'test'),original);
+    assert.equal(attempts,2);
+    assert.ok(logMessages.at(-1).includes('재번역 실패'));
+  }
+  ctx.log = originalLog;
   for (const reason of ['CONTENT_BLOCKED','offline']) {
     ctx.translateWithGemini=async()=>{throw new Error(reason);};
     assert.equal(await ctx.descriptionHtml(source,'test'),original);
@@ -338,6 +387,7 @@ async function verifyFlows() {
   assert.equal((await ctx.matchGame(vnExample,[game,other])).game_id,'44');
   let finish;
   let copies=0;
+  const runSingle=ctx.runSingle;
   ctx.runSingle=()=>new Promise(resolve=>{finish=resolve;});
   ctx.copyAsRichText=async html=>{copies++;assert.ok(html.includes('작품 소개'));};
   element('urlInput').value='v1';
@@ -383,7 +433,8 @@ async function verifyFlows() {
     const path=new URL(url).pathname;
     urls.push(path);
     payloads.push(JSON.parse(options.body));
-    const value = path==='/vn' ? {results:[{...vnExample,description:source}]} :
+    const value = path==='/release' ? {results:[{vns:[{id:'v1'},vnExample]}]} :
+      path==='/vn' ? {results:[{...vnExample,description:source}]} :
       path==='/egs' ? {games:[quoted]} : {translated:payloads.at(-1).text};
     return {ok:true,json:async()=>value};
   };
@@ -397,6 +448,33 @@ async function verifyFlows() {
   assert.equal(clipboard[0],element('codeBox').textContent);
   assert.ok(clipboard[0].includes('一行目<br>二行目') && clipboard[0].includes(sourceUrl));
   assert.ok(clipboard[0].endsWith(footer));
+  assert.ok(clipboard[0].includes(vnRow));
+  assert.ok(clipboard[0].includes('Madosoft (まどそふと)'));
+  assert.ok(clipboard[0].includes('ナマイキデレーション</a><br>Namaiki Delation'));
+  assert.ok(payloads[0].fields.includes('titles.latin'));
+  ctx.chooseItem=async (_title,_hint,items)=>items[1];
+  element('urlInput').value='https://vndb.org/r63343';
+  await ctx.run();
+  assert.ok(clipboard[1].includes(vnRow));
+  assert.ok(!clipboard[1].includes('vndb.org/r63343'));
+  const kinkoi={id:'v21852',olang:'ja',title:"Kin'iro Loveriche",titles:[
+    {lang:'en',title:'Kinkoi: Golden Loveriche',official:true},
+    {lang:'ja',title:'金色ラブリッチェ',latin:"Kin'iro Loveriche",main:true}
+  ],developers:[{name:'SAGA PLANETS',original:null}]};
+  ctx.fetch=async (url,options)=>{
+    const request=JSON.parse(options.body);
+    const isVn=url.endsWith('/vn');
+    if(isVn) assert.ok(request.fields.includes('titles.latin'));
+    return {ok:true,json:async()=>({results:isVn?[kinkoi]:[]})};
+  };
+  const singleOutput=await runSingle(kinkoi.id,'');
+  assert.ok(singleOutput.includes('<b>원제</b></td><td>金色ラブリッチェ<br>Kin&#39;iro Loveriche</td>'));
+  const egsOutput=ctx.buildEgsHtml(kinkoi,{...game,gamename:'金色ラブリッチェ',brandname:'SAGA PLANETS'},'');
+  assert.ok(egsOutput.includes('金色ラブリッチェ</a><br>Kin&#39;iro Loveriche'));
+  assert.ok(egsOutput.includes('>SAGA PLANETS</a>'));
+  assert.ok(!egsOutput.includes('Kinkoi: Golden Loveriche'));
+  assert.ok(ctx.buildMultiGameTable(kinkoi.id,kinkoi,tagHtml).includes('金色ラブリッチェ<br>Kin&#39;iro Loveriche'));
+  assert.ok(ctx.buildReleaseHtml('r1',{...release,vns:[kinkoi]},'Dev','18+',tagHtml,'').includes('金色ラブリッチェ<br>Kin&#39;iro Loveriche'));
   assert.ok(element('cancelEgs').hidden);
   ctx.setOutputMode('vndb');
   assert.equal(element('myMemoryToggle').checked,true);
@@ -433,7 +511,7 @@ async function verifyFlows() {
   assert.equal(fallback[0].text,'첫 리뷰 번역');
 }
 
-verifyFlows().then(()=>console.log('PASS: v1.5 VNDB links, EGS import, POVs, review translation, mode lock, copy and recovery.'))
+verifyFlows().then(()=>console.log('PASS: v1.51 VNDB links, EGS import, POVs, review translation, mode lock, copy and recovery.'))
   .catch(error=>{console.error(error);process.exitCode=1;});
 
 // 실제 키와 네트워크 없이 Electron 서버의 라우트, 재시도, 로그 보존을 검사한다.
@@ -514,7 +592,7 @@ async function verifyServer() {
   assert.equal((await memoryRequest({text:japanese,mode:'desc'})).error,'INVALID_TRANSLATION');
   assert.equal((await memoryRequest({text:'あ'.repeat(5001)})).error,'REVIEW_TOO_LONG');
   assert.equal(files.size,5);
-  assert.equal((await invoke('/health')).data.version,'1.5.0');
+  assert.equal((await invoke('/health')).data.version,'1.51.0');
   next=()=>response(200,{models:[model('gemini-3.6-flash'),model('gemini-4-neon'),model('gemini-3.1-pro-preview','embedContent'),model('gemini-3.1-flash-tts'),model('gemini-3.8-flash-image')]});
   assert.deepEqual([...(await invoke('/models')).data.models],['gemini-3.6-flash','gemini-4-neon']);
   next=()=>{throw new Error(content);};
@@ -534,6 +612,8 @@ async function verifyServer() {
   assert.ok(!JSON.stringify(seen[0][1].systemInstruction).includes(content));
   assert.equal(seen[0][1].contents[0].parts[0].text,content);
   assert.notEqual(context.buildTranslationPrompt('desc'),context.buildTranslationPrompt('review'));
+  assert.doesNotMatch(context.buildTranslationPrompt('descPlain'),/⟦|⟧/);
+  assert.equal((await invoke('/translate',{...input,mode:'descPlain'})).data.error,'CONTENT_BLOCKED');
   seen.length=0;
   next=()=>seen.length<3 ? response(429,{error:{status:'RESOURCE_EXHAUSTED'}}) :
     response(200,{candidates:[{content:{parts:[{text:translated}]},finishReason:'STOP'}]});

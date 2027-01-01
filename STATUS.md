@@ -1,8 +1,15 @@
 # STATUS.md — 현재 작업 상태
 
-> GitHub 공개 버전은 [v1.5](https://github.com/forgetmenot-lab/VN-Post-Maker/releases/tag/v1.5)입니다.
+> GitHub 공개 버전은 [v1.51](https://github.com/forgetmenot-lab/VN-Post-Maker/releases/tag/v1.51)입니다.
 
 ---
+
+## v1.51 릴리스
+
+- Windows x64 포터블 `src/dist/VN-Post-Maker-v1.51.exe` · 제품 버전 `1.51.0` · 코드 서명 없음
+- SHA-256 `E4E4A4AEF12FC56DE71AE3B6802AA0C2A0665A48019A8024E1FBFE5A9E2CA443`
+- VNDB의 `v21852` 및 `v12288` 제목과 개발사 데이터를 확인했습니다. 두 모드의 원제 로마자 표기, 브랜드 병기와 중복 제거를 소스 및 패키지에서 검사했습니다.
+- 링크 검사 실패 사유 11가지, 표식 없는 재번역, 원본 링크 복원, 재번역 실패 시 원문 유지 및 에로스케이프 VNDB 링크를 소스와 빌드 패키지에서 모의 응답으로 검사했습니다.
 
 ## v1.5 릴리스
 

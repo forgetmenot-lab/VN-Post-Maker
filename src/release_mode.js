@@ -24,7 +24,7 @@ async function fetchReleaseFull(rId) {
       fields: "title, alttitle, minage, released, languages.lang, " +
                "producers.name, producers.developer, producers.publisher, " +
                "vns.id, vns.title, vns.alttitle, vns.olang, vns.titles.lang, vns.titles.title, " +
-               "vns.titles.main, vns.titles.official, vns.rating, vns.votecount, " +
+               "vns.titles.latin, vns.titles.main, vns.titles.official, vns.rating, vns.votecount, " +
                "vns.tags.id, vns.tags.name, vns.tags.rating, vns.tags.spoiler, vns.tags.category"
     })
   });

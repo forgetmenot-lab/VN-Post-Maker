@@ -68,7 +68,7 @@ async function fetchVndbMulti(vnId) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       filters: ["id", "=", vnId],
-      fields: "title, alttitle, olang, titles.lang, titles.title, titles.main, titles.official, developers.name, rating, votecount, length, length_minutes, tags.id, tags.name, tags.rating, tags.spoiler" + imageFields()
+      fields: "title, alttitle, olang, titles.lang, titles.title, titles.latin, titles.main, titles.official, developers.name, rating, votecount, length, length_minutes, tags.id, tags.name, tags.rating, tags.spoiler" + imageFields()
     })
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
